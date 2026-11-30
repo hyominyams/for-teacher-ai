@@ -26,7 +26,7 @@ import { creditAIFetch } from "@/lib/credit-client";
 import { appendRecordText, type GenerationMode } from "@/lib/record-generation";
 import type { AchievementLevel, CriteriaLevels, ParsedSubjectPlanSubject, Student, SubjectAssessmentInfo, SubjectGlobalConfig } from "@/types";
 import { WorkLogSessionBar } from "@/components/workspace/WorkLogSessionBar";
-import type { SubjectCopyScope } from "@/components/workspace/SubjectWorkLogCopyDialog";
+import type { SubjectCopyScope } from "@/components/workspace/WorkLogCopyDialog";
 import { SubjectSaveTargetDialog } from "@/components/workspace/SubjectSaveTargetDialog";
 import { WorkspaceButton, WorkspaceNumberSelect, workspaceToolButtonClassName } from "@/components/workspace/WorkspaceControls";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -112,6 +112,9 @@ const AREA_ACCENT_TEXT: Record<string, string> = {
 };
 
 const DEFAULT_SCOPE_KEY = "default";
+type LinkedWorkLog = { id: string; revision: number; title: string };
+type DetachedWorkLog = { detached: string };
+type DraftSaveTarget = LinkedWorkLog | DetachedWorkLog | null;
 const DEFAULT_STUDENT_COUNTS: Record<string, number> = {
     behavior: 7,
     subject: 7,
@@ -278,18 +281,17 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
     const [logBusy, setLogBusy] = useState(false);
     const [logMessage, setLogMessage] = useState("");
     const [logError, setLogError] = useState("");
-    const [savedSubjectResult, setSavedSubjectResult] = useState<{ id: string; epoch: number; message: string } | null>(null);
-    const [subjectSaveTargets, setSubjectSaveTargets] = useState<{ epoch: number; targets: SubjectSaveTarget[] } | null>(null);
-    const subjectSavePreferences = useRef(new Map<string, { id: string; revision: number }>());
+    const [savedResult, setSavedResult] = useState<{ id: string; epoch: number; message: string } | null>(null);
+    const [subjectSaveTargets, setSubjectSaveTargets] = useState<{ epoch: number; targets: SubjectSaveTarget[]; startNew: boolean } | null>(null);
+    const [draftSaveTarget, setDraftSaveTarget] = useState<DraftSaveTarget>(null);
     const [loadedSavedId, setLoadedSavedId] = useState("");
     const saveQueue = useRef(Promise.resolve(true));
     const pendingSavedEditSince = useRef<number | null>(null);
     const [autoSavePaused, setAutoSavePaused] = useState(false);
     const draftSaveQueue = useRef(Promise.resolve());
     const [draftSaveStatus, setDraftSaveStatus] = useState("");
-    const lastSnapshot = useRef<{ fingerprint: string; id: string } | null>(null);
-    const snapshotAttempt = useRef<{ fingerprint: string; id: string } | null>(null);
-    const subjectCopyAttempt = useRef<{ fingerprint: string; id: string; projectId: string } | null>(null);
+    const firstSaveAttempt = useRef<{ epoch: number; id: string } | null>(null);
+    const copyAttempt = useRef<{ fingerprint: string; id: string; projectId: string } | null>(null);
     const [staleEdit, setStaleEdit] = useState<{ title: string; data: WorkLogData } | null>(null);
     const invalidateWorkspace = () => {
         aiAbort.current.abort(); aiAbort.current = new AbortController();
@@ -366,9 +368,10 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
     const editCacheKey = userId && requestedLogId ? `ftai:saved-edit:${userId}:${requestedLogId}` : null;
 
     const activeProjectTitle = activeTabId === "subject" ? activeSubjectProject?.title : undefined;
+    const linkedDraft = draftSaveTarget && "id" in draftSaveTarget ? draftSaveTarget : null;
     useEffect(() => {
-        if (!isSavedEditor) setLogTitle(activeProjectTitle || defaultWorkTitle(activeTabId as WorkCategory));
-    }, [activeTabId, activeProjectTitle, isSavedEditor]);
+        if (!isSavedEditor) setLogTitle(linkedDraft?.title || activeProjectTitle || defaultWorkTitle(activeTabId as WorkCategory));
+    }, [activeTabId, activeProjectTitle, isSavedEditor, linkedDraft?.title]);
 
     useEffect(() => {
         pendingSavedEditSince.current = null;
@@ -553,7 +556,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
             if (activeTabId === 'subject') {
                 const { data, error } = await supabase
                     .from('work_logs')
-                    .select('scope_key, scope_label, data, created_at, updated_at, project:subject_projects!work_logs_subject_project_id_user_id_fkey(id,title)')
+                    .select('scope_key, scope_label, data, save_target, created_at, updated_at, project:subject_projects!work_logs_subject_project_id_user_id_fkey(id,title)')
                     .eq('user_id', userId)
                     .eq('category', 'subject')
                     .order('created_at', { ascending: false });
@@ -606,6 +609,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
                 const nextSubjectCount = selectedLog?.data?.studentCount || studentCounts.subject || DEFAULT_STUDENT_COUNTS.subject;
                 setStudentCounts(prev => ({ ...prev, subject: nextSubjectCount }));
 
+                setDraftSaveTarget(selectedLog?.save_target ?? null);
                 if (selectedLog?.data) {
                     blankSubjectBaseline.current = null;
                     const nextScopeKey = selectedLog.scope_key || DEFAULT_SCOPE_KEY;
@@ -632,7 +636,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
 
             const { data, error } = await supabase
                 .from('work_logs')
-                .select('data')
+                .select('data, save_target')
                 .eq('user_id', userId)
                 .eq('category', activeTabId)
                 .eq('scope_key', DEFAULT_SCOPE_KEY)
@@ -640,6 +644,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
 
             if (cancelled) return;
                 if (error) { setLogError("작업을 불러오지 못했습니다. 기존 저장 데이터를 보호하기 위해 편집을 멈췄습니다. 다시 불러오기를 눌러주세요."); return; }
+            setDraftSaveTarget(data?.save_target ?? null);
             if (data?.data) {
                 const nextCount = data.data.studentCount || studentCounts[activeTabId] || DEFAULT_STUDENT_COUNTS[activeTabId] || 7;
                 setStudentCounts(prev => ({ ...prev, [activeTabId]: nextCount }));
@@ -661,7 +666,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
         return () => { cancelled = true; };
     }, [userId, activeTabId, activeSubjectScopeKey, isSavedEditor, requestedSubjectScope, resetBlankSubject]); // 학생 수와 글자 수를 바꿀 때 기존 작업을 다시 불러오지 않는다.
 
-    const saveWorkLog = async (silent = false, overrideStudents?: Student[], overrideConfig?: SubjectGlobalConfig, overrideProject?: SubjectProjectSummary | null) => {
+    const saveWorkLog = async (silent = false, overrideStudents?: Student[], overrideConfig?: SubjectGlobalConfig, overrideProject?: SubjectProjectSummary | null, detachedTarget?: DetachedWorkLog) => {
         if (isSavedEditor) return persistSavedEdits(overrideStudents);
         if (!userId) return false;
 
@@ -688,6 +693,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
                 scope_key: scopeKey,
                 scope_label: scopeLabel,
                 ...(activeTabId === "subject" ? { subject_project_id: (overrideProject === undefined ? activeSubjectProject : overrideProject)?.id ?? null } : {}),
+                ...(detachedTarget ? { save_target: detachedTarget } : {}),
                 data: workLogData,
                 schema_version: 2,
                 updated_at: savedAt
@@ -697,7 +703,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
         draftSaveQueue.current = task.then(() => {}, () => {});
         const { error } = await task;
         if (epoch === workEpoch.current) setDraftSaveStatus(error
-            ? activeTabId === "subject" ? "서버 저장 실패 · 변경사항 저장을 눌러주세요" : "임시 저장 실패 · 작업로그 저장을 눌러주세요"
+            ? "임시 저장 실패 · 저장을 눌러주세요"
             : "임시 작업 저장 완료");
 
         if (error) {
@@ -802,6 +808,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
 
         hydratedSubjectScope.current = { userId, scopeKey, epoch: workEpoch.current };
         setActiveSubjectScopeKey(scopeKey);
+        setDraftSaveTarget(null);
         setSubjectConfig(defaultConfig);
         setActiveSubjectProject(null);
         setStudents(initialStudents);
@@ -849,6 +856,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
             } else {
                 hydratedSubjectScope.current = activeSubjectScopeKey !== DEFAULT_SCOPE_KEY ? { userId, scopeKey: DEFAULT_SCOPE_KEY, epoch: workEpoch.current } : null;
                 setActiveSubjectScopeKey(DEFAULT_SCOPE_KEY);
+                setDraftSaveTarget(null);
                 resetBlankSubject(studentCount, charLimits);
             }
         }
@@ -881,6 +889,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
         writeSubjectOrder(userId, []);
         hydratedSubjectScope.current = activeSubjectScopeKey !== DEFAULT_SCOPE_KEY ? { userId, scopeKey: DEFAULT_SCOPE_KEY, epoch: workEpoch.current } : null;
         setActiveSubjectScopeKey(DEFAULT_SCOPE_KEY);
+        setDraftSaveTarget(null);
         resetBlankSubject(studentCount, charLimits);
         setIsWorkLogLoading(false);
     });
@@ -1694,6 +1703,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
             });
             hydratedSubjectScope.current = { userId, scopeKey: firstLog.scopeKey, epoch: workEpoch.current };
             setActiveSubjectScopeKey(firstLog.scopeKey);
+            setDraftSaveTarget(null);
             setActiveSubjectProject(project);
             setSubjectConfig(firstLog.globalConfig);
             setStudents(firstLog.students);
@@ -1719,85 +1729,106 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
         }
     };
     const clearCurrentDraft = async () => {
-        invalidateWorkspace(); lastSnapshot.current = null;
-        if (activeTabId === "subject") subjectSavePreferences.current.delete(JSON.stringify([userId, activeSubjectScopeKey]));
         const empty = createInitialStudents(studentCount), config = getDefaultSubjectConfig();
+        const detachedTarget = { detached: crypto.randomUUID() };
+        if (!await saveWorkLog(true, empty, config, null, detachedTarget)) {
+            setLogError("현재 입력을 비우지 못했습니다. 다시 시도해주세요.");
+            return false;
+        }
+        invalidateWorkspace();
+        setDraftSaveTarget(detachedTarget);
         setStudents(empty);
         if (activeTabId === "subject") { setSubjectConfig(config); setActiveSubjectProject(null); }
         setSubjectPlanImport(null); setSelectedSubjectPlanIndexes([]); setIsAddingKeyword(null); setNewKeywordInput("");
-        setLogTitle(defaultWorkTitle(activeTabId as "behavior" | "subject" | "creative" | "docs"));
-        const saved = await saveWorkLog(true, empty, config, null);
-        if (!saved) setLogError("저장본은 보존됐지만 새 작업의 임시 저장에 실패했습니다. 화면을 유지하고 다시 저장해주세요.");
+        setLogTitle(defaultWorkTitle(activeTabId as WorkCategory));
+        return true;
     };
-    const subjectSaveKey = JSON.stringify([userId, activeSubjectScopeKey]);
-    const saveToSubjectProject = async (target: SubjectSaveTarget, epoch: number) => {
-        try {
-            const original = await getSavedWorkLog(target.id);
+
+    const draftScope = activeTabId === "subject" ? activeSubjectScopeKey : DEFAULT_SCOPE_KEY;
+    const saveCurrentDraft = async (epoch: number, startNew: boolean, target?: SubjectSaveTarget) => {
+        const expectedTarget = draftSaveTarget;
+        const linked = expectedTarget && "id" in expectedTarget ? expectedTarget : null;
+        const id = target?.id ?? linked?.id;
+        const revision = target?.revision ?? linked?.revision;
+        let title = logTitle.trim(), data = currentData;
+        if (id && activeTabId === "subject") {
+            const original = await getSavedWorkLog(id);
             if (epoch !== workEpoch.current) return;
-            if (original.archived_at || original.project?.id !== target.project.id || original.source_scope_key !== activeSubjectScopeKey || original.category !== "subject" || original.revision !== target.revision) {
-                throw new WorkLogError("작업로그가 변경되었습니다. 다시 저장해 최신 프로젝트를 확인해주세요.", "WORK_LOG_CONFLICT", 409);
+            if (original.category !== "subject" || original.source_scope_key !== draftScope || original.archived_at
+                || (target && original.project?.id !== target.project.id)) {
+                throw new Error("저장할 교과 작업로그를 다시 확인해주세요.");
             }
-            const data = mergeSubjectDraftIntoSavedLog(original.data, currentData);
-            const updated = workFingerprint(data, original.title) === workFingerprint(normalizeWorkData(original.data, "subject"), original.title)
-                ? original
-                : await workLogRequest<SavedWorkLog>(`/api/work-logs/${original.id}`, {
-                    method: "PUT", body: JSON.stringify({ category: "subject", revision: original.revision, title: original.title, data }),
-                });
+            if (original.project) {
+                data = mergeSubjectDraftIntoSavedLog(original.data, currentData);
+                if (target) title = original.title;
+            }
+        }
+        if (!id && firstSaveAttempt.current?.epoch !== epoch) {
+            firstSaveAttempt.current = { epoch, id: crypto.randomUUID() };
+        }
+        const updated = await workLogRequest<SavedWorkLog>("/api/work-logs/current", {
+            method: "PUT", body: JSON.stringify({
+                id: id ?? firstSaveAttempt.current!.id, category: activeTabId, title, data,
+                source_scope_key: draftScope, revision: revision ?? null, expectedTarget,
+            }),
+        });
+        if (epoch !== workEpoch.current) return;
+        setDraftSaveTarget({ id: updated.id, revision: updated.revision, title: updated.title });
+        setLogTitle(updated.title);
+        setSubjectSaveTargets(null);
+        if (startNew && await clearCurrentDraft()) {
+            setLogMessage("작업로그에 저장하고 새 작업을 시작했습니다.");
+            return;
+        }
+        const message = target ? `‘${target.project.title}’ 작업로그에 저장했습니다.` : "현재 작업로그에 저장했습니다.";
+        setSavedResult({ id: updated.id, epoch, message });
+        setLogMessage(message);
+    };
+
+    const saveCurrent = async (startNew = false, selectedTarget?: SubjectSaveTarget) => {
+        if (!userId || logBusy || isWorkLogLoading || isSubjectPlanImporting || generating || !logTitle.trim()) return;
+        if (isSavedEditor) { await persistSavedEdits(); return; }
+        const epoch = workEpoch.current;
+        setLogBusy(true); setLogError(""); setLogMessage(""); setSavedResult(null);
+        try {
+            if (!await saveWorkLog(true)) throw new Error("현재 입력을 저장하지 못했습니다. 다시 시도해주세요.");
             if (epoch !== workEpoch.current) return;
-            subjectSavePreferences.current.set(subjectSaveKey, { id: updated.id, revision: updated.revision });
-            setSubjectSaveTargets(null);
-            const message = `‘${target.project.title}’ 작업로그에 저장했습니다.`;
-            setLogMessage(message);
-            setSavedSubjectResult({ id: updated.id, epoch, message });
+            let target = selectedTarget;
+            if (!target && activeTabId === "subject" && !draftSaveTarget) {
+                const targets = await listSubjectSaveTargets(draftScope);
+                if (epoch !== workEpoch.current) return;
+                const exact = targets.filter(item => item.project.id === activeSubjectProject?.id);
+                const matching = activeSubjectProject ? targets.filter(item => item.project.source_project_id === activeSubjectProject.id) : [];
+                target = exact.length === 1 ? exact[0] : matching.length === 1 ? matching[0] : undefined;
+                if (!target && targets.length) {
+                    setSubjectSaveTargets({ epoch, targets, startNew });
+                    return;
+                }
+            }
+            await saveCurrentDraft(epoch, startNew, target);
         } catch (error) {
             if (epoch !== workEpoch.current) return;
             if (error instanceof WorkLogError && [404, 409].includes(error.status)) {
                 setSubjectSaveTargets(null);
-                setLogError("작업로그가 변경되었습니다. ‘변경사항 저장’을 다시 눌러 최신 프로젝트를 확인해주세요.");
-            } else setLogError(error instanceof Error ? error.message : "프로젝트에 저장하지 못했습니다.");
-        }
+                setLogError("연결된 작업로그가 변경되었거나 삭제되었습니다. 현재 입력은 유지됩니다. 최신 저장본을 확인하거나 ‘다른 이름으로 저장’을 사용해주세요.");
+            } else setLogError(error instanceof Error ? error.message : "작업로그를 저장하지 못했습니다.");
+        } finally { setLogBusy(false); }
     };
-    const saveSubjectChanges = async () => {
-        if (isSavedEditor) { await persistSavedEdits(); return; }
-        await runSubjectAction(async epoch => {
-            setLogMessage("");
-            setSavedSubjectResult(null);
-            try {
-                if (!await saveWorkLog(true)) { setLogError("변경사항을 저장하지 못했습니다. 입력은 유지됩니다."); return; }
-                const targets = await listSubjectSaveTargets(activeSubjectScopeKey);
-                if (epoch !== workEpoch.current) return;
-                if (!targets.length) {
-                    setLogMessage("현재 교과를 서버에 저장했습니다. 반영할 기존 프로젝트가 없습니다.");
-                    return;
-                }
-                const previous = subjectSavePreferences.current.get(subjectSaveKey);
-                const remembered = previous && targets.find(target => target.id === previous.id);
-                const exact = activeSubjectProject && targets.filter(target => target.project.id === activeSubjectProject.id);
-                const matching = activeSubjectProject && targets.filter(target => target.project.source_project_id === activeSubjectProject.id);
-                const target = previous
-                    ? remembered && remembered.revision === previous.revision ? remembered : undefined
-                    : exact?.length === 1 ? exact[0] : matching?.length === 1 ? matching[0] : undefined;
-                if (target) await saveToSubjectProject(target, epoch);
-                else setSubjectSaveTargets({ epoch, targets });
-            } catch (error) {
-                if (epoch === workEpoch.current) setLogError(error instanceof Error ? error.message : "저장할 프로젝트를 불러오지 못했습니다.");
-            }
-        });
-    };
-    const saveSubjectCopy = async (scope: SubjectCopyScope, title: string, startNew = false) => {
-        if (!userId || logBusy || isWorkLogLoading || students.some(student => student.isGenerating)
+
+    const saveCopy = async (scope: SubjectCopyScope, title: string) => {
+        if (!userId || logBusy || isWorkLogLoading || isSubjectPlanImporting || generating
             || (isSavedEditor && loadedSavedId !== requestedLogId)) return false;
         const epoch = workEpoch.current;
         const sourceLogId = isSavedEditor ? requestedLogId : null;
         const sourceProjectId = isSavedEditor ? null : activeSubjectProject?.id ?? null;
-        const sourceScope = isSavedEditor ? savedLog?.source_scope_key ?? DEFAULT_SCOPE_KEY : activeSubjectScopeKey;
+        const sourceScope = isSavedEditor ? savedLog?.source_scope_key ?? DEFAULT_SCOPE_KEY : draftScope;
         const currentTitle = isSavedEditor ? logTitle.trim() : null;
-        const fingerprint = stableWorkJson({ scope, title, sourceLogId, sourceProjectId, sourceScope, currentTitle, data: currentData });
-        if (subjectCopyAttempt.current?.fingerprint !== fingerprint) {
-            subjectCopyAttempt.current = { fingerprint, id: crypto.randomUUID(), projectId: crypto.randomUUID() };
+        const fingerprint = stableWorkJson({ category: activeTabId, scope, title, sourceLogId, sourceProjectId, sourceScope, currentTitle, data: currentData });
+        if (copyAttempt.current?.fingerprint !== fingerprint) {
+            copyAttempt.current = { fingerprint, id: crypto.randomUUID(), projectId: crypto.randomUUID() };
         }
-        const { id, projectId } = subjectCopyAttempt.current;
-        setLogBusy(true); setLogError(""); setLogMessage(""); setSavedSubjectResult(null);
+        const { id, projectId } = copyAttempt.current;
+        setLogBusy(true); setLogError(""); setLogMessage(""); setSavedResult(null);
         try {
             let count = 1;
             if (scope === "all") {
@@ -1812,49 +1843,16 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
                 count = result.data;
             } else {
                 await workLogRequest<SavedWorkLog>("/api/work-logs", {
-                    method: "POST", body: JSON.stringify({ id, category: "subject", title, data: currentData, source_scope_key: sourceScope })
+                    method: "POST", body: JSON.stringify({ id, category: activeTabId, title, data: currentData, source_scope_key: sourceScope })
                 });
             }
-            subjectCopyAttempt.current = null;
+            copyAttempt.current = null;
             if (epoch !== workEpoch.current) return false;
-            if (startNew) {
-                await clearCurrentDraft();
-                setLogMessage("작업로그에 저장하고 새 작업을 시작했습니다.");
-            } else {
-                const message = scope === "all" ? `‘${title}’에 ${count}개 과목을 저장했습니다.` : `현재 과목을 ‘${title}’에 저장했습니다.`;
-                setSavedSubjectResult({ id, epoch, message });
-                setLogMessage(message);
-            }
+            const message = scope === "all" ? `‘${title}’에 ${count}개 과목을 저장했습니다.` : `‘${title}’에 사본을 저장했습니다.`;
+            setSavedResult({ id, epoch, message });
+            setLogMessage(message);
             return true;
         } finally { setLogBusy(false); }
-    };
-    const saveSnapshot = async (startNew: boolean) => {
-        if (logBusy || students.some(s => s.isGenerating) || isWorkLogLoading) return;
-        if (activeTabId === "subject") {
-            if (!startNew) { await saveSubjectChanges(); return; }
-            try { await saveSubjectCopy(activeSubjectProject ? "all" : "current", logTitle.trim(), true); }
-            catch (error) { setLogError(error instanceof Error ? error.message : "작업로그를 저장하지 못했습니다."); }
-            return;
-        }
-        if (isSavedEditor) { await persistSavedEdits(); return; }
-        const payload = { category: activeTabId, title: logTitle, data: currentData, source_scope_key: DEFAULT_SCOPE_KEY };
-        const fingerprint = stableWorkJson(payload), epoch = workEpoch.current;
-        if (lastSnapshot.current?.fingerprint === fingerprint) {
-            if (startNew) { setLogBusy(true); try { await clearCurrentDraft(); setLogMessage("이미 저장된 기록을 유지하고 새 작업을 시작했습니다."); } finally { setLogBusy(false); } }
-            else setLogMessage("같은 내용이 이미 작업로그에 저장되어 있습니다.");
-            return;
-        }
-        if (snapshotAttempt.current?.fingerprint !== fingerprint) snapshotAttempt.current = { fingerprint, id: crypto.randomUUID() };
-        setLogBusy(true); setLogError(""); setLogMessage("");
-        try {
-            await workLogRequest<SavedWorkLog>("/api/work-logs", { method: "POST", body: JSON.stringify({ ...payload, id: snapshotAttempt.current.id }) });
-            lastSnapshot.current = { fingerprint, id: snapshotAttempt.current.id };
-            snapshotAttempt.current = null;
-            if (epoch !== workEpoch.current) return;
-            if (startNew) await clearCurrentDraft();
-            setLogMessage(startNew ? "작업로그에 저장하고 새 작업을 시작했습니다." : "작업로그에 독립된 저장본을 만들었습니다. 입력을 비워도 이 저장본은 유지됩니다.");
-        } catch (e) { setLogError(e instanceof Error ? e.message : "저장하지 못했습니다. 입력은 유지됩니다."); }
-        finally { setLogBusy(false); }
     };
     const changeStudentCount = (count: number) => {
         if (count < studentCount && students.slice(count).some(student => student.aiResult || student.selectedKeywords.length || student.participatedEvents?.length || student.officerPeriod || (student.officerRole && student.officerRole !== "임원아님") || student.subjectData?.individualNote || student.subjectData?.assessments.some(a => a.level))) {
@@ -1936,17 +1934,19 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
                             <a href="/extension/bridge" target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"><PlugZap aria-hidden="true" className="size-4" />나이스 확장 연결</a>
                         </div>
                     </header>
-                    <WorkLogSessionBar key={requestedLogId || `${activeTabId}:${activeSubjectScopeKey}`} saving={logBusy} editing={isSavedEditor} project={!!activeProjectTitle && !isSavedEditor} title={logTitle} onTitle={setLogTitle}
-                        subjectSave={activeTabId === "subject" ? {
-                            subjectName: subjectConfig.subjectName.trim() || "현재 교과",
-                            allSubjects: allSubjectCopyDescription,
+                    <WorkLogSessionBar key={requestedLogId || `${activeTabId}:${activeSubjectScopeKey}`} saving={logBusy} editing={isSavedEditor} project={!!activeProjectTitle && !isSavedEditor && !linkedDraft} title={logTitle} onTitle={setLogTitle}
+                        linked={!!linkedDraft}
+                        copy={{
+                            subjectName: activeTabId === "subject" ? subjectConfig.subjectName.trim() || "현재 교과" : undefined,
+                            allSubjects: activeTabId === "subject" ? allSubjectCopyDescription : undefined,
                             copyTitle: savedEditorProject?.title || logTitle,
-                            onSaveCopy: saveSubjectCopy,
-                        } : undefined}
-                        savedSubjectHref={savedSubjectResult?.epoch === workEpoch.current && savedSubjectResult.message === logMessage
-                            ? `/app/workspace/subject?log=${encodeURIComponent(savedSubjectResult.id)}` : undefined}
+                            onSaveCopy: saveCopy,
+                        }}
+                        savedLogHref={savedResult?.epoch === workEpoch.current && savedResult.message === logMessage
+                            ? `/app/workspace/${activeTabId}?log=${encodeURIComponent(savedResult.id)}`
+                            : logError && !isSavedEditor && linkedDraft ? `/app/workspace/${activeTabId}?log=${encodeURIComponent(linkedDraft.id)}` : undefined}
                         busy={logBusy || isWorkLogLoading || isSubjectPlanImporting || students.some(s => s.isGenerating) || (isSavedEditor && loadedSavedId !== requestedLogId)} dirty={editorDirty}
-                        message={logMessage} error={logError} autoSavePaused={autoSavePaused} draftStatus={isSavedEditor ? undefined : draftSaveStatus} onSave={() => void saveSnapshot(false)} onSaveNew={() => void saveSnapshot(true)}
+                        message={logMessage} error={logError} autoSavePaused={autoSavePaused} draftStatus={isSavedEditor ? undefined : draftSaveStatus} onSave={() => void saveCurrent()} onSaveNew={() => void saveCurrent(true)}
                         onReset={() => void startEmptyDraft()} onBack={() => void leaveEditor("/app/logs")}
                         settings={<fieldset disabled={workspaceLocked} aria-label="작성 설정과 가져오기" className="m-0 grid min-w-0 grid-cols-2 items-end gap-3 border-0 p-0 sm:flex sm:flex-wrap">
                             <WorkspaceNumberSelect id="workspace-student-count" label="학생 수" value={studentCount} unit="명" className="sm:w-28"
@@ -2077,14 +2077,14 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
                             />
                         ) : <PlaceholderWorkspace title={activeTab.title} onBack={() => changeCategory("behavior")} />}
                     </fieldset>
-                    <p className="mt-5 text-xs leading-6 text-slate-500">{activeTabId !== "subject" && "나이스에 가져갈 기록은 먼저 작업로그에 저장하세요. "}<a href="https://chromewebstore.google.com/detail/forteacher-ai-neis-upload/kccpnhgkaombpfajdjgonenibmglpcmp?hl=ko" target="_blank" rel="noreferrer" className="underline underline-offset-4">크롬 확장 프로그램 설치</a></p>
+                    <p className="mt-5 text-xs leading-6 text-slate-500">나이스에 가져갈 기록은 먼저 저장하세요. <a href="https://chromewebstore.google.com/detail/forteacher-ai-neis-upload/kccpnhgkaombpfajdjgonenibmglpcmp?hl=ko" target="_blank" rel="noreferrer" className="underline underline-offset-4">크롬 확장 프로그램 설치</a></p>
                 </div>
             </main>
 
             {uploadOpen && <SubjectPlanUploadDialog busy={isSubjectPlanImporting} error={planUploadError}
                 onFileChange={() => setPlanUploadError("")} onStart={handleSubjectPlanUpload} onClose={closePlanUpload} />}
             {subjectSaveTargets?.epoch === workEpoch.current && <SubjectSaveTargetDialog targets={subjectSaveTargets.targets} busy={logBusy} error={logError}
-                onClose={() => setSubjectSaveTargets(null)} onSave={target => void runSubjectAction(epoch => saveToSubjectProject(target, epoch))} />}
+                onClose={() => setSubjectSaveTargets(null)} onSave={target => void saveCurrent(subjectSaveTargets.startNew, target)} />}
             {subjectPlanImport && (
                 <div className="fixed inset-0 z-[10000] bg-slate-950/50 px-4 py-6 flex items-center justify-center">
                     <div ref={planDialogRef} role="dialog" aria-modal="true" aria-labelledby="plan-import-heading" onKeyDown={event => {

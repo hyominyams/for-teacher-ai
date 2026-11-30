@@ -40,7 +40,7 @@ export function SubjectSaveTargetDialog({ targets, busy, error, onClose, onSave 
             {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
             <div className="flex justify-end gap-2">
                 <WorkspaceButton type="button" variant="outline" onClick={onClose} disabled={busy}>닫기</WorkspaceButton>
-                <WorkspaceButton type="submit" disabled={!selected || busy}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}변경사항 저장</WorkspaceButton>
+                <WorkspaceButton type="submit" disabled={!selected || busy}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}저장</WorkspaceButton>
             </div>
         </form>
     </dialog>;
