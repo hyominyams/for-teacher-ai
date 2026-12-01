@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"prepare:assets":"node build.mjs"},"devDependencies":{"esbuild":"0.27.4"}}

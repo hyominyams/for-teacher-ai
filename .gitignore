@@ -52,3 +52,7 @@ next-env.d.ts
 
 # Project-local backups and temporary worktrees
 /.local/
+
+# Windows desktop build dependencies and release artifacts
+/desktop/node_modules/
+/output/windows/
