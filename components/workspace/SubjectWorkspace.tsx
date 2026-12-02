@@ -437,8 +437,8 @@ export const SubjectWorkspace = ({
                 <WorkspaceCardHeader
                     icon={<BookOpen />}
                     accent="indigo"
-                    title="학생별 기록"
-                    description={isExpanded ? `${currentSubjectLabel} · 학생 평가 수준과 결과 입력` : "성취수준을 바탕으로 생활기록부 작성을 시작하세요."}
+                    title="교과 평가와 학생별 기록"
+                    description={isExpanded ? `${currentSubjectLabel} · 학생 평가 수준과 결과 입력` : "과목과 평가 기준을 확인하고 학생별 성취 수준을 입력하세요."}
                     actions={<>
                         {polishAction}
                         <Button

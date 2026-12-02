@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 
 export function useAppSession() {
     const router = useRouter();
-    const [sessionState, setSessionState] = useState({ ready: false, name: "" });
+    const [sessionState, setSessionState] = useState({ ready: false, name: "", userId: "" });
 
     useEffect(() => {
         let mounted = true;
@@ -15,14 +15,14 @@ export function useAppSession() {
             if (!mounted) return;
             currentUserId = session?.user.id ?? null;
             if (!session) {
-                setSessionState({ ready: false, name: "" });
+                setSessionState({ ready: false, name: "", userId: "" });
                 router.replace("/login");
                 return;
             }
             const userId = session.user.id;
-            setSessionState({ ready: true, name: "" });
+            setSessionState({ ready: true, name: "", userId });
             const { data } = await supabase.from("profiles").select("full_name").eq("id", userId).single();
-            if (mounted && currentUserId === userId) setSessionState({ ready: true, name: data?.full_name || "" });
+            if (mounted && currentUserId === userId) setSessionState({ ready: true, userId, name: data?.full_name || "" });
         };
         supabase.auth.getSession().then(({ data: { session } }) => applySession(session)).catch(() => {
             if (mounted) router.replace("/login");

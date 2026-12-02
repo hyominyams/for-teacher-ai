@@ -1914,16 +1914,17 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
 
             <main className="pt-24 pb-12">
                 <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8">
-                    <header className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+                    <header className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
                         <div className="min-w-0">
-                            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{activeTab.title}</h1>
+                            <p className="mb-1 flex items-center gap-2 text-xs font-semibold text-slate-500"><activeTab.icon className={cn("size-4", AREA_ACCENT_TEXT[activeTabId])}/>{isSavedEditor ? "기록 보관함 · 저장본 편집" : "기록 작성실"}</p>
+                            <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">{activeTab.title}</h1>
                             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{activeTabId === "subject" ? "평가계획 HWPX를 가져오거나 평가기준을 직접 입력한 뒤, 학생별 상·중·하를 선택하세요." : activeTabId === "creative" ? "각 학생의 활동 선택에서 참여 활동을 고르세요. 임원 직책과 기간도 함께 기록할 수 있습니다." : "관찰 키워드를 2개 이상 선택하고 학생별 문장을 작성하세요."}</p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                             <nav aria-label="작성 영역" className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-900">
                                 {features.filter(feature => feature.id !== "docs").map(feature => {
                                     const active = activeTabId === feature.id;
-                                    return <button key={feature.id} type="button" title={feature.title}
+                                    return <button key={feature.id} id={`switch-area-${feature.id}`} type="button" title={feature.title}
                                         onClick={() => changeCategory(feature.id)} aria-current={active ? "page" : undefined}
                                         disabled={logBusy || isWorkLogLoading || isSubjectPlanImporting}
                                         className={cn("flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors disabled:opacity-50", active ? cn("bg-white shadow-sm dark:bg-slate-800", AREA_ACCENT_TEXT[feature.id]) : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white")}>

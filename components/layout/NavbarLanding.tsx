@@ -42,10 +42,10 @@ export function NavbarLanding() {
     }, [])
 
     const navItems = [
-        { name: "철학", href: "/#philosophy" },
-        { name: "비전", href: "/#vision" },
-        { name: "서비스", href: "/#services" },
-        { name: "핵심 기능", href: "/#features" },
+        { name: "PC 설치판", href: "/#desktop-install" },
+        { name: "작성실 소개", href: "/#services" },
+        { name: "사용 가이드", href: "/resource/guide" },
+        { name: "자주 묻는 질문", href: "/resource/faq" },
     ]
 
     return (
@@ -54,7 +54,7 @@ export function NavbarLanding() {
                 "fixed top-0 left-0 right-0 z-50 transition-all duration-700",
                 isScrolled
                     ? "bg-background/40 dark:bg-slate-950/80 backdrop-blur-2xl py-3 border-b border-white/5 shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
-                    : "bg-transparent py-6"
+                    : "bg-background/95 py-4"
             )}
         >
             <NavbarFrame>

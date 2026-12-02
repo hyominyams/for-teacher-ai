@@ -154,8 +154,8 @@ export const CreativeActivityWorkspace = ({
                 <WorkspaceCardHeader
                     icon={<Zap />}
                     accent="amber"
-                    title="학생별 기록"
-                    description="활동 선택 → 임원·기간 입력 → 학생별 또는 선택·전체 생성"
+                    title="학급 행사와 학생별 참여"
+                    description="참여 활동과 임원 직책·기간을 확인한 뒤 기록을 작성하세요."
                     actions={<>
                         {polishAction}
                         <AutoDistributeEvents students={students} setStudents={setStudents} />

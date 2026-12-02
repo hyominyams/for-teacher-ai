@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { User, LogOut, Menu, X, LayoutDashboard, Loader2 } from "lucide-react"
+import { User, LogOut, Menu, X, LayoutDashboard, Loader2, NotebookPen, BookOpen, Shapes, Archive, Coins, PlugZap } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase"
@@ -76,14 +76,28 @@ export function NavbarMain() {
         }
     }
 
+    function navigate(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
+        setIsMobileMenuOpen(false);
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !href.startsWith("/app/workspace/")) return;
+        const switcher = document.getElementById("switch-area-" + href.split("/").pop());
+        if (switcher instanceof HTMLButtonElement) {
+            event.preventDefault();
+            switcher.click();
+        }
+    }
+
     const navItems = [
-        { name: "메인", href: "/app", icon: LayoutDashboard },
-        { name: "작업로그", href: "/app/logs" },
-        { name: "크레딧", href: "/app/credits" },
-        { name: "확장 프로그램", href: "/app/extension" },
+        { name: "대시보드", href: "/app", icon: LayoutDashboard },
+        { name: "행동특성", href: "/app/workspace/behavior", icon: NotebookPen },
+        { name: "교과 학기말", href: "/app/workspace/subject", icon: BookOpen },
+        { name: "창의적 체험활동", href: "/app/workspace/creative", icon: Shapes },
+        { name: "기록 보관함", href: "/app/logs", icon: Archive },
+        { name: "크레딧", href: "/app/credits", icon: Coins },
+        { name: "나이스 연계", href: "/app/extension", icon: PlugZap },
     ]
 
     return (
+        <>
         <header
             className={cn(
                 "fixed top-0 left-0 right-0 z-50 h-20 transition-colors duration-300",
@@ -101,27 +115,6 @@ export function NavbarMain() {
                         App
                     </span>
                 </Link>
-
-                <nav className="hidden lg:flex shrink-0 items-center gap-6 xl:gap-10">
-                    {navItems.map((item) => (
-                        <Link
-                            key={item.href}
-                            href={item.href}
-                            className={cn(
-                                "text-[13px] font-bold tracking-tight transition-all relative group",
-                                pathname === item.href
-                                    ? "text-primary"
-                                    : "text-muted-foreground/60 hover:text-foreground"
-                            )}
-                        >
-                            {item.name}
-                            <span className={cn(
-                                "absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full",
-                                pathname === item.href ? "w-full" : ""
-                            )} />
-                        </Link>
-                    ))}
-                </nav>
 
                 <div className="hidden lg:flex shrink-0 items-center gap-2 xl:gap-4">
                     <CreditBalance />
@@ -155,25 +148,26 @@ export function NavbarMain() {
                 </button>
             </NavbarFrame>
 
+
             <div
                 id="app-mobile-menu"
                 inert={!isMobileMenuOpen}
                 className={cn(
                     "lg:hidden absolute top-full left-4 right-4 bg-white/95 dark:bg-slate-950/95 backdrop-blur-3xl border border-black/5 dark:border-white/10 rounded-[2rem] mt-4 transition-all duration-500 shadow-2xl overflow-hidden",
-                    isMobileMenuOpen ? "max-h-[80vh] opacity-100 p-8" : "max-h-0 opacity-0 p-0"
+                    isMobileMenuOpen ? "max-h-[80dvh] overflow-y-auto opacity-100 p-6" : "max-h-0 opacity-0 p-0"
                 )}
             >
-                <div className="flex flex-col gap-6">
+                <div className="flex flex-col gap-3">
                     <div className="md:hidden flex items-center justify-between gap-4"><span className="text-sm font-bold">{userName ? `${userName} 선생님` : "선생님"}</span><ModeToggle /></div>
                     {navItems.map((item) => (
                         <Link
                             key={item.href}
                             href={item.href}
                             className={cn(
-                                "text-2xl font-black tracking-tighter",
+                                "text-base font-bold tracking-tight",
                                 pathname === item.href ? "text-primary" : "text-muted-foreground"
                             )}
-                            onClick={() => setIsMobileMenuOpen(false)}
+                            onClick={event => navigate(event, item.href)}
                         >
                             {item.name}
                         </Link>
@@ -192,5 +186,17 @@ export function NavbarMain() {
                 </div>
             </div>
         </header>
+            <aside className="fixed z-40 inset-y-0 left-0 top-20 hidden w-48 overflow-y-auto border-r bg-background px-3 py-6 lg:block">
+                <nav aria-label="주 메뉴" className="grid gap-1">
+                    {navItems.map(({ name, href, icon: Icon }, index) => <React.Fragment key={href}>
+                        {index === 1 && <p className="mx-3 mt-5 mb-1 text-xs text-muted-foreground">기록 작성실</p>}
+                        <Link href={href} onClick={event => navigate(event, href)} aria-current={pathname === href ? "page" : undefined}
+                            className={cn("flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold hover:bg-muted", index === 4 && "mt-5", pathname === href && "bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-200")}>
+                            <Icon size={17} aria-hidden="true"/>{name}
+                        </Link>
+                    </React.Fragment>)}
+                </nav>
+            </aside>
+        </>
     )
 }

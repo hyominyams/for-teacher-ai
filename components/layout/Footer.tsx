@@ -12,7 +12,7 @@ export function Footer() {
     const currentYear = new Date().getFullYear()
 
     return (
-        <footer className="relative overflow-hidden border-t border-border bg-background py-12 md:py-16">
+        <footer className={`relative overflow-hidden border-t border-border bg-background py-12 md:py-16 ${pathname?.startsWith("/app") ? "lg:ml-48" : ""}`}>
             {/* Huge Watermark Text */}
             <div className="absolute -bottom-10 -left-10 select-none pointer-events-none opacity-[0.03] dark:opacity-[0.05]">
                 <span className="text-[12rem] md:text-[20rem] font-black leading-none tracking-tighter whitespace-nowrap">
@@ -66,11 +66,11 @@ export function Footer() {
                         <div className="space-y-6">
                             <h4 className="text-xs font-black text-foreground uppercase tracking-[0.2em]">Resource</h4>
                             <nav className="flex flex-col gap-4">
-                                <Link href="/resource/guide" className="text-sm text-muted-foreground hover:text-primary transition-colors">가이드북</Link>
+                                <Link href="/resource/guide" className="text-sm text-muted-foreground hover:text-primary transition-colors">사용 가이드</Link>
                                 <Link href="/resource/faq" className="text-sm text-muted-foreground hover:text-primary transition-colors">자주 묻는 질문 (FAQ)</Link>
                                 <Link href="/resource/updates" className="text-sm text-muted-foreground hover:text-primary transition-colors">업데이트 소식</Link>
-                                <Link href="/resource/contact" className="text-sm text-muted-foreground hover:text-primary transition-colors flex items-center gap-2">
-                                    문의하기 <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-400 font-bold group-hover:bg-primary/10 group-hover:text-primary">Waiting</span>
+                                <Link href="/resource/contact" className="text-sm text-muted-foreground hover:text-primary transition-colors">
+                                    문의하기
                                 </Link>
                             </nav>
                         </div>
@@ -113,7 +113,7 @@ export function Footer() {
                     <div className="flex items-center gap-3">
                         <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                         <span className="text-[10px] font-black tracking-widest text-muted-foreground uppercase">System: Operational</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-md bg-accent text-foreground font-bold">v1.2.0</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-md bg-accent text-foreground font-bold">v2.0.0</span>
                     </div>
                 </div>
             </div>

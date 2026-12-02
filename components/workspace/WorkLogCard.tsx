@@ -6,10 +6,10 @@ import { WORK_CATEGORIES } from "@/lib/work-logs";
 import type { WorkLogSummary } from "@/lib/work-logs";
 
 const categoryStyles = {
-    behavior: { icon: Heart, badge: "bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300", line: "bg-sky-400" },
-    subject: { icon: BookOpen, badge: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300", line: "bg-indigo-400" },
-    creative: { icon: Sparkles, badge: "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300", line: "bg-amber-400" },
-    docs: { icon: FileText, badge: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300", line: "bg-slate-400" },
+    behavior: { icon: Heart, badge: "bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300" },
+    subject: { icon: BookOpen, badge: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300" },
+    creative: { icon: Sparkles, badge: "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" },
+    docs: { icon: FileText, badge: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" },
 };
 
 type Props = {
@@ -31,8 +31,7 @@ export function WorkLogCard({ log, busy, dateLabel, onPreview, onEdit, onExport,
     const title = displayTitle.replace(/ · \d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?(?:\s+\d{1,2}:\d{2})?$/, "") || category;
     const canEdit = !log.archived_at && log.category !== "docs";
     return (
-        <article className="relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-900 sm:p-6">
-            <div aria-hidden="true" className={`absolute inset-x-6 top-0 h-1 rounded-b-full ${style.line}`} />
+        <article className="relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-900 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-6 sm:p-5">
             <div className="flex min-h-9 flex-wrap items-center gap-2">
                 <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${style.badge}`}>
                     <Icon aria-hidden="true" className="size-3.5" />{category}
@@ -42,9 +41,9 @@ export function WorkLogCard({ log, busy, dateLabel, onPreview, onEdit, onExport,
                     aria-label={`${title} 작업로그 삭제`} title="작업로그 삭제"
                     className="ml-auto size-9 rounded-xl text-slate-500 hover:bg-red-50 hover:text-red-700 dark:text-slate-400 dark:hover:bg-red-950/60 dark:hover:text-red-300"><Trash2 aria-hidden="true" /></Button>}
             </div>
-            <h2 className="mt-3 break-words text-lg font-bold leading-7 tracking-tight text-slate-900 dark:text-slate-100">{title}</h2>
-            <time dateTime={log.updated_at} className="mt-2 flex items-center gap-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400"><CalendarDays className="size-3.5 shrink-0" />{dateLabel}</time>
-            <div className="mt-auto flex items-start gap-2 pt-5">
+            <h2 className="sm:col-start-1 mt-2 break-words text-lg font-bold leading-7 tracking-tight text-slate-900 dark:text-slate-100">{title}</h2>
+            <time dateTime={log.updated_at} className="sm:col-start-1 mt-2 flex items-center gap-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400"><CalendarDays className="size-3.5 shrink-0" />{dateLabel}</time>
+            <div className="mt-auto flex items-start gap-2 pt-5 sm:col-start-2 sm:row-start-1 sm:row-span-3 sm:my-auto sm:pt-0">
                 <Button variant="outline" onClick={onPreview} disabled={busy} className="h-11 min-w-0 flex-1 gap-1.5 rounded-full px-2 text-xs shadow-none">
                     <Eye aria-hidden="true" />보기
                 </Button>
