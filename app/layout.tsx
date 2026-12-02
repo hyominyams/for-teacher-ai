@@ -5,6 +5,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { ThemeProvider } from "@/components/theme-provider";
 import { LandingRouteGuard } from "@/components/auth/LandingRouteGuard";
+import { DesktopSessionSync } from "@/components/desktop/DesktopSessionSync";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -46,6 +47,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <LandingRouteGuard>
+            <DesktopSessionSync />
             <Navbar />
             {children}
             <Footer />

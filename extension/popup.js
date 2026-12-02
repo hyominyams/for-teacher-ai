@@ -616,6 +616,7 @@ async function runOnActiveTab(action, payload, requestEpoch = epoch) {
 function getPayload() {
   return {
     records,
+    subjectName: activeSource === "web" && category.value === "subject" ? loadedLog?.subjectName : "",
     matchStudentNumber: activeSource === "csv",
     category: category.value,
     selector: getSelectorForCategory(),
@@ -657,6 +658,10 @@ async function runUploaderInPage(action, payload) {
   const isSubjectUpload = payload?.category === "subject";
   const matchStudentNumber = Boolean(payload?.matchStudentNumber);
   const web = payload?.web;
+  let expectedSubject = payload?.subjectName || "";
+  let selectedGrid;
+  let verifyStudent;
+  let disposed = false;
 
   if (!records.length) {
     return { ok: false, count: 0, message: "불러온 데이터가 없습니다." };
@@ -688,6 +693,11 @@ async function runUploaderInPage(action, payload) {
     if (selected) window.__forTeacherLastEditable = selected;
     if (window.__forTeacherSelectionTrackerInstalled) return;
     window.__forTeacherSelectionTrackerInstalled = true;
+    window.addEventListener("forteacher-tab-left", () => {
+      document.getElementById("forteacher-neis-overlay")?.__forteacherDispose?.();
+      window.__forTeacherLastEditable = null;
+      window.__forTeacherNeedsSelection = true;
+    });
     document.addEventListener("mousedown", (event) => {
       const target = event.target?.closest?.(window.__forTeacherActiveSelector || activeSelector);
       if (target) rememberEditable(target);
@@ -699,6 +709,7 @@ async function runUploaderInPage(action, payload) {
   }
 
   function rememberEditable(target) {
+    window.__forTeacherNeedsSelection = false;
     window.__forTeacherLastEditable = target;
     window.__forTeacherSelectionVersion = (window.__forTeacherSelectionVersion || 0) + 1;
   }
@@ -880,6 +891,7 @@ async function runUploaderInPage(action, payload) {
               : `<span class="ft-source" title="${escapeText(categoryLabel)}">${escapeText(categoryLabel)}</span>`}
             <strong class="ft-count">${records.length}명</strong>
           </div>
+          ${isSubjectUpload && !expectedSubject && !canSwitchSubject ? '<div class="ft-field"><label for="ft-expected-subject">기록의 과목명</label><input id="ft-expected-subject" placeholder="예: 국어" /></div>' : ''}
           <div class="ft-controls">
             <div class="ft-field">
               <label for="ft-start-id">시작 번호</label>
@@ -929,7 +941,7 @@ async function runUploaderInPage(action, payload) {
 
     if (subjectSelect) subjectSelect.value = logId;
     if (web) expiryTimer = setTimeout(expirePanel, Math.max(0, web.expiresAt - Date.now()));
-    overlay.__forteacherDispose = () => { clearTimeout(expiryTimer); records = []; overlay.remove(); };
+    overlay.__forteacherDispose = () => { disposed = true; clearTimeout(expiryTimer); records = []; overlay.remove(); };
     close.addEventListener("click", () => overlay.__forteacherDispose());
     subjectSelect?.addEventListener("change", () => switchSubject(subjectSelect.value));
     retry.addEventListener("click", () => switchSubject(logId));
@@ -944,6 +956,14 @@ async function runUploaderInPage(action, payload) {
         return;
       }
 
+      const manualSubject = overlay.querySelector("#ft-expected-subject");
+      expectedSubject = manualSubject ? manualSubject.value.trim() : web?.subjects?.find(subject => subject.id === logId)?.label || expectedSubject;
+      if (isSubjectUpload && !expectedSubject) {
+        status.textContent = "붙여넣을 기록의 과목명을 입력하세요.";
+        return;
+      }
+      selectedGrid = selected.closest(".cl-grid");
+      verifyStudent = Boolean(getGridStudentNumber(selected));
       const startId = Number(startIdInput.value);
       const startRecordIndex = records.findIndex((record) => Number(record.id) === startId);
       if (startRecordIndex < 0) {
@@ -966,7 +986,7 @@ async function runUploaderInPage(action, payload) {
           progress.style.width = `${Math.round((done / total) * 100)}%`;
           status.textContent = `${done}/${total} 입력 중: ${record?.id || "-"}번`;
         });
-        if ((isSubjectUpload || matchStudentNumber) && count < uploadRecords.length) {
+        if (count < uploadRecords.length) {
           status.textContent = `${count}/${uploadRecords.length}개만 입력했습니다. ${uploadRecords[count]?.id}번 입력칸을 확인하지 못해 중단했습니다. 나이스의 영역·학생 번호를 확인하세요.`;
         } else {
           status.textContent = `${count}개 입력을 완료했습니다. 나이스 저장 전 내용을 확인하세요.`;
@@ -1005,7 +1025,7 @@ async function runUploaderInPage(action, payload) {
     }
 
     function chosenEditable() {
-      return (window.__forTeacherSelectionVersion || 0) > selectionAfter ? getCurrentEditable(selector) : null;
+      return !window.__forTeacherNeedsSelection && (window.__forTeacherSelectionVersion || 0) > selectionAfter ? getCurrentEditable(selector) : null;
     }
 
     async function readRecords(remember) {
@@ -1121,7 +1141,7 @@ async function runUploaderInPage(action, payload) {
   }
 
   async function fillFromFocused(inputSelector, uploadRecords, intervalMs, append, onProgress) {
-    if (isSubjectUpload || matchStudentNumber) {
+    if (isSubjectUpload || matchStudentNumber || verifyStudent) {
       return fillSubjectFromFocused(inputSelector, uploadRecords, intervalMs, append, onProgress);
     }
 
@@ -1155,6 +1175,7 @@ async function runUploaderInPage(action, payload) {
       await setEditableValue(target, uploadRecords[i].text, {
         append,
         advanceAfterCommit: false,
+        studentNumber: uploadRecords[i].id,
         simulatePaste: true
       });
       onProgress?.(i + 1, total, uploadRecords[i]);
@@ -1182,7 +1203,9 @@ async function runUploaderInPage(action, payload) {
     const recordNumber = normalizeRowNumber(record?.id);
     if (!recordNumber) return null;
     return findVisibleEditables(inputSelector).find((target) => {
-      return (matchStudentNumber ? getGridStudentNumber(target) : getGridRowNumber(target)) === recordNumber;
+      if (selectedGrid && target.closest(".cl-grid") !== selectedGrid) return false;
+      const student = getGridStudentNumber(target);
+      return (student || (!matchStudentNumber && !verifyStudent && getGridRowNumber(target))) === recordNumber;
     }) || null;
   }
 
@@ -1252,7 +1275,8 @@ async function runUploaderInPage(action, payload) {
   function getSubjectScrollDirection(inputSelector, record) {
     const wanted = Number(normalizeRowNumber(record?.id));
     const visibleRows = findVisibleEditables(inputSelector)
-      .map(matchStudentNumber ? getGridStudentNumber : getGridRowNumber)
+      .filter(target => !selectedGrid || target.closest(".cl-grid") === selectedGrid)
+      .map(matchStudentNumber || verifyStudent ? getGridStudentNumber : getGridRowNumber)
       .map(Number)
       .filter((number) => Number.isFinite(number) && number > 0);
 
@@ -1295,16 +1319,59 @@ async function runUploaderInPage(action, payload) {
       && a.bottom > b.top;
   }
 
+  function verifyTarget(element, studentNumber) {
+    if (disposed || !element.isConnected || !isVisible(element) || (selectedGrid && element.closest(".cl-grid") !== selectedGrid)) {
+      throw new Error("입력 화면이 바뀌었습니다. 첫 학생 칸을 다시 선택하세요.");
+    }
+    if (studentNumber != null && (verifyStudent || matchStudentNumber) &&
+        getGridStudentNumber(element) !== normalizeRowNumber(studentNumber)) {
+      throw new Error("학생 번호가 바뀌었습니다. 첫 학생 칸을 다시 선택하세요.");
+    }
+    const field = (element.closest(".cl-grid-cell")?.getAttribute("aria-label") || "")
+      .match(/^\d+행\s+(?:마지막 열\s+)?(학기말\s*종합의견|행동특성|특기사항)/)?.[1];
+    if (field) {
+      const category = field.startsWith("학기말") ? "subject" : field === "특기사항" ? "creative" : "behavior";
+      if (payload.category !== category) throw new Error("기록과 나이스 입력 영역이 다릅니다. 선택한 칸을 확인하세요.");
+    }
+    if (!isSubjectUpload) return;
+    const cellLabel = element.getAttribute("aria-label") || "";
+    const cellSubject = cellLabel.match(/^(.+?)\s+\d+번$/)?.[1];
+    const normalize = value => value?.normalize("NFC").replace(/\s+/g, "");
+    const expected = normalize(expectedSubject);
+    // Start at the grid and use the closest visible subject selector. Hidden NEIS work tabs can contain other subjects.
+    const controls = '[role="combobox"][aria-label]';
+    const isSubjectControl = control => {
+      const label = control.getAttribute("aria-label");
+      if (/^(교과|과목|교과목|교과\(목\))\s*,/.test(label)) return true;
+      // Some NEIS forms expose the subject selector as "학기, 국어", alongside the numeric semester selector.
+      return /^학기\s*,\s*[가-힣]/.test(label) && !/^학기\s*,\s*(전체|선택|학기)/.test(label);
+    };
+    let subjects = [];
+    for (let scope = element.closest(".cl-grid"); scope && !subjects.length; scope = scope.parentElement) {
+      subjects = [...scope.querySelectorAll(controls)].filter(control => isVisible(control) && isSubjectControl(control))
+        .map(control => control.getAttribute("aria-label").split(",").slice(1).join(",").trim());
+    }
+    if (cellSubject) subjects.push(cellSubject);
+    if (!subjects.length || subjects.some(subject => normalize(subject) !== expected)) {
+      window.__forTeacherNeedsSelection = true;
+      window.__forTeacherLastEditable = null;
+      throw new Error("나이스 과목과 기록의 과목이 일치하는지 확인하세요. 기록: " + expectedSubject + " / 화면: " + (subjects.join(", ") || "확인 불가"));
+    }
+  }
+
   async function setEditableValue(element, value, options = {}) {
+    verifyTarget(element, options.studentNumber);
     if (options.append && (!element.isConnected || !isEditable(element))) {
       throw new Error("입력칸이 바뀌었습니다. 나이스에서 해당 학생의 칸을 다시 선택하세요.");
     }
     element.scrollIntoView({ block: "center", inline: "nearest" });
     activateEditable(element);
     await sleep(180);
+    verifyTarget(element, options.studentNumber);
 
     if (element.matches(".cl-textarea")) {
-      const nativeEditor = await waitForNativeEditor(element, 1200, options.append);
+      const nativeEditor = await waitForNativeEditor(element, 1200, options.append || isSubjectUpload);
+      verifyTarget(element, options.studentNumber);
       if (nativeEditor) {
         nativeEditor.focus();
         if (options.append) {
@@ -1321,6 +1388,7 @@ async function runUploaderInPage(action, payload) {
           dispatchPasteEvent(nativeEditor, value);
           insertTextCommand(value);
           await sleep(20);
+          verifyTarget(element, options.studentNumber);
         }
         setNativeInputValue(nativeEditor, value);
         dispatchEditableEvents(nativeEditor, value);

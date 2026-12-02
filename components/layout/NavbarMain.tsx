@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { User, LogOut, Menu, X, LayoutDashboard, Loader2 } from "lucide-react"
+import { User, LogOut, Menu, X, LayoutDashboard, Loader2, Sparkles, MonitorPlay } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase"
@@ -11,6 +11,15 @@ import { ModeToggle } from "@/components/mode-toggle"
 import { CreditBalance } from "@/components/credits/CreditBalance"
 import { NavbarFrame } from "./NavbarFrame"
 import { DEMO_AUTO_LOGIN_KEY } from "@/lib/auth-storage"
+import {
+    DESKTOP_CONFIG_CHANGED_EVENT,
+    DESKTOP_PROVIDER_META,
+    fetchDesktopConfig,
+    isDesktopApp,
+    openDesktopNeisWindow,
+    type DesktopConfig,
+    type LocalAiProvider,
+} from "@/lib/desktop-client"
 
 export function NavbarMain() {
     const pathname = usePathname()
@@ -18,6 +27,24 @@ export function NavbarMain() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false)
     const [userName, setUserName] = React.useState<string | null>(null)
     const [isLoggingOut, setIsLoggingOut] = React.useState(false)
+    const [desktopMode, setDesktopMode] = React.useState(false)
+    const [desktopConfig, setDesktopConfig] = React.useState<DesktopConfig | null>(null)
+
+    React.useEffect(() => {
+        if (!isDesktopApp()) return
+        setDesktopMode(true)
+        const load = () => {
+            void fetchDesktopConfig().then(({ config }) => setDesktopConfig(config)).catch(() => {})
+        }
+        load()
+        const onChanged = (event: Event) => {
+            const detail = (event as CustomEvent<DesktopConfig>).detail
+            if (detail) setDesktopConfig(detail)
+            else load()
+        }
+        window.addEventListener(DESKTOP_CONFIG_CHANGED_EVENT, onChanged)
+        return () => window.removeEventListener(DESKTOP_CONFIG_CHANGED_EVENT, onChanged)
+    }, [])
 
     React.useEffect(() => {
         const handleScroll = () => {
@@ -72,16 +99,29 @@ export function NavbarMain() {
             await supabase.auth.signOut()
         } finally {
             setIsMobileMenuOpen(false)
-            window.location.replace("/")
+            window.location.replace(desktopMode ? "/login" : "/")
         }
     }
 
-    const navItems = [
-        { name: "메인", href: "/app", icon: LayoutDashboard },
-        { name: "작업로그", href: "/app/logs" },
-        { name: "크레딧", href: "/app/credits" },
-        { name: "확장 프로그램", href: "/app/extension" },
-    ]
+    const navItems = desktopMode
+        ? [
+            { name: "메인", href: "/app", icon: LayoutDashboard },
+            { name: "작업로그", href: "/app/logs" },
+            { name: "크레딧", href: "/app/credits" },
+            { name: "AI 계정 · 보안", href: "/app/desktop-settings" },
+        ]
+        : [
+            { name: "메인", href: "/app", icon: LayoutDashboard },
+            { name: "작업로그", href: "/app/logs" },
+            { name: "크레딧", href: "/app/credits" },
+            { name: "확장 프로그램", href: "/app/extension" },
+        ]
+
+    const desktopProviderLabel = desktopConfig
+        ? desktopConfig.provider === "web"
+            ? DESKTOP_PROVIDER_META.web.shortLabel
+            : `${DESKTOP_PROVIDER_META[desktopConfig.provider].shortLabel}${desktopConfig.models[desktopConfig.provider as LocalAiProvider] ? ` · ${desktopConfig.models[desktopConfig.provider as LocalAiProvider]}` : ""}`
+        : null
 
     return (
         <header
@@ -98,11 +138,11 @@ export function NavbarMain() {
                         FOR TEACHER <span className="text-primary italic">AI</span>
                     </span>
                     <span className="hidden md:inline-block px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[10px] font-black uppercase tracking-wider ml-1">
-                        App
+                        {desktopMode ? "Desktop" : "App"}
                     </span>
                 </Link>
 
-                <nav className="hidden lg:flex shrink-0 items-center gap-6 xl:gap-10">
+                <nav className="hidden min-[1440px]:flex shrink-0 items-center gap-5">
                     {navItems.map((item) => (
                         <Link
                             key={item.href}
@@ -123,10 +163,31 @@ export function NavbarMain() {
                     ))}
                 </nav>
 
-                <div className="hidden lg:flex shrink-0 items-center gap-2 xl:gap-4">
+                <div className="hidden min-[1440px]:flex shrink-0 items-center gap-2">
+                    {desktopMode && (
+                        <>
+                            <Link
+                                href="/app/desktop-settings"
+                                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300"
+                                title="AI 계정 · 모델 변경"
+                            >
+                                <Sparkles className="size-3.5" />
+                                <span className="max-w-36 truncate">{desktopProviderLabel || "AI 계정"}</span>
+                            </Link>
+                            <button
+                                type="button"
+                                onClick={() => void openDesktopNeisWindow(desktopConfig?.neisUrl)}
+                                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-700 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300"
+                                title="내장 나이스 자동 입력 창 열기"
+                            >
+                                <MonitorPlay className="size-3.5" />
+                                나이스 입력
+                            </button>
+                        </>
+                    )}
                     <CreditBalance />
                     <ModeToggle />
-                    <div className="hidden lg:flex items-center gap-2 px-4 py-2 rounded-full bg-black/5 border border-black/5">
+                    <div className="hidden lg:flex items-center gap-2 px-4 py-2 rounded-full bg-black/5 border border-black/5 dark:bg-white/5 dark:border-white/10">
                         <User className="size-4 text-primary" />
                         <span className="max-w-24 xl:max-w-40 truncate text-xs font-bold text-foreground">
                             {userName ? `${userName} 선생님` : "선생님"}
@@ -145,7 +206,7 @@ export function NavbarMain() {
                 </div>
 
                 <button
-                    className="lg:hidden p-2 text-muted-foreground hover:bg-black/5 rounded-full transition-all"
+                    className="min-[1440px]:hidden p-2 text-muted-foreground hover:bg-black/5 rounded-full transition-all"
                     aria-label={isMobileMenuOpen ? "메뉴 닫기" : "메뉴 열기"}
                     aria-expanded={isMobileMenuOpen}
                     aria-controls="app-mobile-menu"
@@ -159,12 +220,12 @@ export function NavbarMain() {
                 id="app-mobile-menu"
                 inert={!isMobileMenuOpen}
                 className={cn(
-                    "lg:hidden absolute top-full left-4 right-4 bg-white/95 dark:bg-slate-950/95 backdrop-blur-3xl border border-black/5 dark:border-white/10 rounded-[2rem] mt-4 transition-all duration-500 shadow-2xl overflow-hidden",
-                    isMobileMenuOpen ? "max-h-[80vh] opacity-100 p-8" : "max-h-0 opacity-0 p-0"
+                    "min-[1440px]:hidden absolute top-full left-4 right-4 bg-white/95 dark:bg-slate-950/95 backdrop-blur-3xl border border-black/5 dark:border-white/10 rounded-[2rem] mt-4 transition-all duration-500 shadow-2xl overflow-hidden",
+                    isMobileMenuOpen ? "max-h-[calc(100dvh-7rem)] overflow-y-auto opacity-100 p-6" : "max-h-0 opacity-0 p-0"
                 )}
             >
                 <div className="flex flex-col gap-6">
-                    <div className="md:hidden flex items-center justify-between gap-4"><span className="text-sm font-bold">{userName ? `${userName} 선생님` : "선생님"}</span><ModeToggle /></div>
+                    <div className="flex items-center justify-between gap-4"><span className="text-sm font-bold">{userName ? `${userName} 선생님` : "선생님"}</span><ModeToggle /></div>
                     {navItems.map((item) => (
                         <Link
                             key={item.href}
@@ -178,6 +239,12 @@ export function NavbarMain() {
                             {item.name}
                         </Link>
                     ))}
+                    {desktopMode && (
+                        <button type="button" onClick={() => { void openDesktopNeisWindow(desktopConfig?.neisUrl); setIsMobileMenuOpen(false) }}
+                            className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-bold text-teal-700 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300">
+                            <MonitorPlay className="size-4" /> 나이스 입력
+                        </button>
+                    )}
                     <CreditBalance />
                     <div className="h-px bg-black/5 w-full" />
                     <Button

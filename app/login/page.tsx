@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { LogIn, ArrowLeft, Loader2, ShieldCheck, UserRoundCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DEMO_AUTO_LOGIN_KEY } from "@/lib/auth-storage";
+import { isDesktopApp } from "@/lib/desktop-client";
 
 const DEMO_ACCOUNT = {
     email: "demo@forteacher.ai",
@@ -29,6 +30,11 @@ export default function LoginPage() {
     const router = useRouter();
     const [isLoading, setIsLoading] = useState(false);
     const [isAutoLoginEnabled, setIsAutoLoginEnabled] = useState(false);
+    const [desktopMode, setDesktopMode] = useState(false);
+
+    React.useEffect(() => {
+        if (isDesktopApp()) setDesktopMode(true);
+    }, []);
     const [formData, setFormData] = useState({
         email: "",
         password: ""
@@ -170,7 +176,9 @@ export default function LoginPage() {
                             <CardTitle className="text-3xl">로그인</CardTitle>
                         </div>
                         <CardDescription>
-                            For Teacher AI와 함께 교육의 가치를 더해보세요.
+                            {desktopMode
+                                ? "포티처AI 계정으로 먼저 로그인하세요. 학생 기록은 내 PC에 암호화해 저장하며, 로그인 후 본인 ChatGPT · Antigravity · Claude 계정을 연결할 수 있습니다."
+                                : "For Teacher AI와 함께 교육의 가치를 더해보세요."}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -181,7 +189,7 @@ export default function LoginPage() {
                                     type="button"
                                     variant="outline"
                                     size="lg"
-                                    className="w-full h-12 rounded-xl font-bold border-border bg-white/50 hover:bg-white transition-all shadow-sm gap-3"
+                                    className="w-full h-12 rounded-xl font-bold border-border bg-white/50 hover:bg-white dark:bg-slate-900 dark:hover:bg-slate-800 transition-all shadow-sm gap-3"
                                     onClick={handleGoogleLogin}
                                     disabled={isLoading}
                                 >
@@ -198,7 +206,7 @@ export default function LoginPage() {
                                     type="button"
                                     variant="outline"
                                     size="lg"
-                                    className="w-full h-12 rounded-xl font-bold border-border bg-white/80 hover:bg-white transition-all shadow-sm gap-3"
+                                    className="w-full h-12 rounded-xl font-bold border-border bg-white/80 hover:bg-white dark:bg-slate-900 dark:hover:bg-slate-800 transition-all shadow-sm gap-3"
                                     onClick={() => handleDemoLogin(false)}
                                     disabled={isLoading}
                                 >
@@ -214,7 +222,7 @@ export default function LoginPage() {
                                     type="button"
                                     variant="outline"
                                     size="lg"
-                                    className="w-full h-12 rounded-xl font-bold border-border bg-white/80 hover:bg-white transition-all shadow-sm gap-3"
+                                    className="w-full h-12 rounded-xl font-bold border-border bg-white/80 hover:bg-white dark:bg-slate-900 dark:hover:bg-slate-800 transition-all shadow-sm gap-3"
                                     onClick={() => handleDemoLogin(true)}
                                     disabled={isLoading || isAutoLoginEnabled}
                                 >
@@ -232,7 +240,7 @@ export default function LoginPage() {
                                         <span className="w-full border-t border-border/50" />
                                     </div>
                                     <div className="relative flex justify-center text-[10px] uppercase">
-                                        <span className="bg-white px-2 text-muted-foreground font-black tracking-widest leading-none rounded-full border border-border/20 py-1">OR</span>
+                                        <span className="bg-background px-2 text-muted-foreground font-black tracking-widest leading-none rounded-full border border-border/20 py-1">OR</span>
                                     </div>
                                 </div>
                             </div>
@@ -243,6 +251,7 @@ export default function LoginPage() {
                                     <Input
                                         id="email"
                                         type="email"
+                                        autoComplete="email"
                                         placeholder="name@school.ac.kr"
                                         required
                                         value={formData.email}
@@ -259,6 +268,7 @@ export default function LoginPage() {
                                     <Input
                                         id="password"
                                         type="password"
+                                        autoComplete="current-password"
                                         required
                                         value={formData.password}
                                         onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -286,7 +296,7 @@ export default function LoginPage() {
                                 </span>
                             </div>
                         </div>
-                        <Button asChild variant="outline" size="lg" className="w-full h-12 rounded-xl font-bold border-border bg-white/50 hover:bg-white transition-all shadow-sm">
+                        <Button asChild variant="outline" size="lg" className="w-full h-12 rounded-xl font-bold border-border bg-white/50 hover:bg-white dark:bg-slate-900 dark:hover:bg-slate-800 transition-all shadow-sm">
                             <Link href="/signup">회원가입 하기</Link>
                         </Button>
                     </CardFooter>

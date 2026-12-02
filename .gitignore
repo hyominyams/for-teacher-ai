@@ -56,3 +56,6 @@ next-env.d.ts
 # Windows desktop build dependencies and release artifacts
 /desktop/node_modules/
 /output/windows/
+
+# Desktop test data and local configuration
+/desktop/**/.local/

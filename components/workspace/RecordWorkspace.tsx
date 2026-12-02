@@ -26,6 +26,7 @@ import { creditAIFetch } from "@/lib/credit-client";
 import { appendRecordText, type GenerationMode } from "@/lib/record-generation";
 import type { AchievementLevel, CriteriaLevels, ParsedSubjectPlanSubject, Student, SubjectAssessmentInfo, SubjectGlobalConfig } from "@/types";
 import { WorkLogSessionBar } from "@/components/workspace/WorkLogSessionBar";
+import { DesktopAiBar } from "@/components/desktop/DesktopAiBar";
 import type { SubjectCopyScope } from "@/components/workspace/WorkLogCopyDialog";
 import { SubjectSaveTargetDialog } from "@/components/workspace/SubjectSaveTargetDialog";
 import { WorkspaceButton, WorkspaceNumberSelect, workspaceToolButtonClassName } from "@/components/workspace/WorkspaceControls";
@@ -1966,6 +1967,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
                                     <DropdownMenuItem onSelect={() => downloadWorkspaceCsv(activeTabId as "behavior" | "subject" | "creative", students, activeTabId === "subject" ? subjectConfig : undefined)} className="rounded-lg px-2.5 py-2 font-medium"><Download aria-hidden="true" />CSV 내보내기</DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
+                            <DesktopAiBar disabled={workspaceLocked || isSubjectPlanImporting} />
                         </fieldset>} />
                     {savedEditorProject && (
                         <nav aria-label="프로젝트 교과 선택" className="mb-4 rounded-2xl border border-indigo-100 bg-white px-4 py-3 dark:border-indigo-900 dark:bg-slate-900">

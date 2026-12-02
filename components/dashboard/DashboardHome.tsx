@@ -1,10 +1,23 @@
 "use client";
 
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Chrome, FileText, History, Loader2, Sparkles, UserRoundCheck } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Chrome, FileText, History, Loader2, MonitorPlay, Settings2, ShieldCheck, Sparkles, UserRoundCheck } from "lucide-react";
 import { useAppSession } from "@/components/auth/use-app-session";
 import styles from "@/components/dashboard/dashboard.module.css";
+import {
+    DESKTOP_CONFIG_CHANGED_EVENT,
+    DESKTOP_PROVIDER_META,
+    fetchDesktopConfig,
+    isDesktopApp,
+    openDesktopNeisWindow,
+    type DesktopConfig,
+    type LocalAiProvider,
+} from "@/lib/desktop-client";
+
+const subscribeDesktopMode = () => () => {};
+const serverDesktopMode = () => false;
 
 function CardArrow() {
     return <span className={styles.cardArrow} aria-hidden="true"><ArrowUpRight size={20} /></span>;
@@ -12,19 +25,72 @@ function CardArrow() {
 
 export default function DashboardHome() {
     const { ready, name } = useAppSession();
+    const desktopMode = useSyncExternalStore(subscribeDesktopMode, isDesktopApp, serverDesktopMode);
+    const [desktopConfig, setDesktopConfig] = useState<DesktopConfig | null>(null);
+
+    useEffect(() => {
+        if (!isDesktopApp()) return;
+        const load = () => {
+            void fetchDesktopConfig().then(({ config }) => setDesktopConfig(config)).catch(() => {});
+        };
+        load();
+        const onChanged = (event: Event) => {
+            const detail = (event as CustomEvent<DesktopConfig>).detail;
+            if (detail) setDesktopConfig(detail);
+            else load();
+        };
+        window.addEventListener(DESKTOP_CONFIG_CHANGED_EVENT, onChanged);
+        return () => window.removeEventListener(DESKTOP_CONFIG_CHANGED_EVENT, onChanged);
+    }, []);
+
     if (!ready) return <main className={styles.loading} aria-label="로그인 확인 중"><Loader2 className="animate-spin" /><span>작업 공간을 준비하고 있어요.</span></main>;
+
+    const activeProvider = desktopConfig?.provider ?? "web";
+    const activeModel = activeProvider !== "web" ? desktopConfig?.models[activeProvider as LocalAiProvider] || "" : "";
 
     return (
         <main className={styles.dashboard}>
             <div className={styles.container}>
                 <header className={styles.intro}>
                     <div>
-                        <p className={styles.eyebrow}><span /> TEACHER’S WORKSPACE</p>
+                        <p className={styles.eyebrow}><span /> {desktopMode ? "WINDOWS DESKTOP WORKSPACE" : "TEACHER’S WORKSPACE"}</p>
                         <h1>{name ? `${name} 선생님,` : "선생님,"}<br className={styles.mobileBreak} /> 오늘은 어떤 기록을 남길까요?</h1>
                         <p className={styles.introDescription}>형식을 다듬느라 본질을 놓치지 않도록</p>
                     </div>
                     <Link href="/resource/guide" className={styles.guideLink}><BookOpen size={16} /> 사용 가이드 <ArrowUpRight size={15} /></Link>
                 </header>
+
+                {desktopMode && (
+                    <section
+                        aria-label="설치판 AI 계정 및 보안 상태"
+                        className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200/80 bg-white/95 px-5 py-3.5 shadow-sm dark:border-sky-900 dark:bg-slate-900"
+                    >
+                        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                <ShieldCheck className="size-3.5" /> 내 PC 로컬 보안 DB 암호화 저장 중
+                            </span>
+                            <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 font-bold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+                                <Sparkles className="size-3.5 shrink-0" />
+                                <span className="truncate" title={activeModel || undefined}>{desktopConfig ? `현재 AI: ${DESKTOP_PROVIDER_META[activeProvider].shortLabel}${activeModel ? ` (${activeModel})` : ""}` : "AI 설정 확인 중…"}</span>
+                            </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                                href="/app/desktop-settings"
+                                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
+                            >
+                                <Settings2 className="size-3.5" /> AI 계정 · 모델 설정
+                            </Link>
+                            <button
+                                type="button"
+                                onClick={() => void openDesktopNeisWindow(desktopConfig?.neisUrl)}
+                                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3.5 text-xs font-bold text-teal-700 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300"
+                            >
+                                <MonitorPlay className="size-3.5" /> 나이스 자동 입력
+                            </button>
+                        </div>
+                    </section>
+                )}
 
                 <section className={styles.grid} aria-label="작업 영역 선택">
                     <Link href="/app/workspace/behavior" className={`${styles.card} ${styles.behavior}`}>
@@ -58,12 +124,25 @@ export default function DashboardHome() {
                         <div className={styles.smallBottom}>저장한 기록 보기 <ArrowRight size={17} /></div>
                     </Link>
 
-                    <Link href="/app/extension" className={`${styles.card} ${styles.extension}`}>
-                        <div className={styles.cardTop}><span className={styles.extensionLabel}><Chrome size={17} /> CHROME EXTENSION</span><CardArrow /></div>
-                        <div className={styles.cardCopy}><h2>완성한 기록,<br />나이스까지 한 번에.</h2><p className={styles.description}>반복되는 붙여넣기는 확장 프로그램에 맡기세요.</p></div>
-                        <span className={styles.extensionGraphic} aria-hidden="true"><FileText /><ArrowRight /><span>N</span></span>
-                        <div className={styles.smallBottom}>확장 프로그램 설치 안내 <ArrowDownToLine size={17} /></div>
-                    </Link>
+                    {desktopMode ? (
+                        <button
+                            type="button"
+                            onClick={() => void openDesktopNeisWindow(desktopConfig?.neisUrl)}
+                            className={`${styles.card} ${styles.extension} text-left`}
+                        >
+                            <div className={styles.cardTop}><span className={styles.extensionLabel}><MonitorPlay size={17} /> 내장 나이스 자동 입력</span><CardArrow /></div>
+                            <div className={styles.cardCopy}><h2>완성한 기록,<br />나이스까지 한 번에.</h2><p className={styles.description}>별도 확장 설치 없이 내 PC 저장본을 바로 붙여넣으세요.</p></div>
+                            <span className={styles.extensionGraphic} aria-hidden="true"><FileText /><ArrowRight /><span>N</span></span>
+                            <div className={styles.smallBottom}>내장 나이스 창 열기 <ArrowRight size={17} /></div>
+                        </button>
+                    ) : (
+                        <Link href="/app/extension" className={`${styles.card} ${styles.extension}`}>
+                            <div className={styles.cardTop}><span className={styles.extensionLabel}><Chrome size={17} /> CHROME EXTENSION</span><CardArrow /></div>
+                            <div className={styles.cardCopy}><h2>완성한 기록,<br />나이스까지 한 번에.</h2><p className={styles.description}>반복되는 붙여넣기는 확장 프로그램에 맡기세요.</p></div>
+                            <span className={styles.extensionGraphic} aria-hidden="true"><FileText /><ArrowRight /><span>N</span></span>
+                            <div className={styles.smallBottom}>확장 프로그램 설치 안내 <ArrowDownToLine size={17} /></div>
+                        </Link>
+                    )}
                 </section>
 
                 <div className={styles.resources}>

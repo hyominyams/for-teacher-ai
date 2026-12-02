@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self'"><title>포티처AI · 나이스</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf7ff;color:#163b58;font:13px 'Segoe UI',sans-serif}form,nav{display:flex;align-items:center;gap:6px;padding:4px 10px}form{height:44px}nav{height:36px;overflow:auto;padding-top:0}button,input{height:30px;border:1px solid #c8deef;border-radius:8px;background:white;color:inherit}button{cursor:pointer;padding:0 10px;white-space:nowrap}button:disabled{opacity:.45;cursor:default}input{flex:1;min-width:80px;padding:0 12px}strong{white-space:nowrap}button:hover,button[aria-current=true],button[aria-pressed=true]{background:#dff1ff}nav button{max-width:210px;overflow:hidden;text-overflow:ellipsis}#status{font-size:12px;color:#813a14}#status:empty{display:none}
+@font-face { font-family: Pretendard; src: url("panel/fonts/PretendardVariable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+body, button, input { font-family: Pretendard, "Malgun Gothic", sans-serif; }
+#toggle { font-weight: 650; padding-inline: 14px; }
+#toggle[aria-pressed="true"] { color: white; background: #2457bc; border-color: #2457bc; }
+button:focus-visible, input:focus-visible { outline: 2px solid #2373d6; outline-offset: 1px; }
+</style>
+<form><strong>포티처AI</strong><button type="button" id="back" aria-label="뒤로">←</button><button type="button" id="forward" aria-label="앞으로">→</button><button type="button" id="reload" aria-label="새로고침">↻</button><input id="url" aria-label="업무포털 또는 나이스 주소"><button type="submit">이동</button><span id="status" role="status"></span><button type="button" id="toggle" aria-pressed="false">붙여넣기</button></form>
+<nav aria-label="업무 탭"></nav><script src="neis-toolbar.js"></script></html>

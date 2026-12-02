@@ -37,6 +37,9 @@ export async function creditAIFetch(url:string,options:RequestInit,pollTimeoutMs
                 response=await fetch(url,{...options,headers});
             }
             const data=await response.clone().json().catch(()=>({}));
+            if(response.status===402&&data.code==="CREDIT_INSUFFICIENT"&&typeof window!=="undefined"){
+                window.dispatchEvent(new CustomEvent("ftai:desktop-credit-exhausted"));
+            }
             if(data.code!=="CREDIT_IN_PROGRESS")return response;
             const deadline=Date.now()+pollTimeoutMs;
             while(Date.now()<deadline){
