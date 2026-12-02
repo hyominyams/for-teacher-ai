@@ -1,9 +1,79 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><title>포티처AI · AI 계정</title>
-<link rel="stylesheet" href="popup.css"><style>body{max-width:100%;margin:5vh auto;background:#f5faff}.card{display:grid;gap:14px}label,select{font:inherit}h1,p{margin:0}p{line-height:1.6}</style>
-<main class="shell"><header class="top"><div><p class="eyebrow">ForTeacher AI</p><h1>AI 계정</h1></div></header>
-<section class="card"><label for="provider">기록 생성에 사용할 계정</label>
-<select id="provider"><option value="web">포티처AI 크레딧</option><option value="codex">GPT · ChatGPT 계정</option><option value="agy">Antigravity · Google 계정</option><option value="claude">Claude Code · 직접 실행</option></select>
-<p id="help"></p><button id="login" class="button primary">로그인 창 열기</button><a id="install" target="_blank" rel="noreferrer">공식 CLI 설치 안내</a>
-<p role="status" id="status"></p><a class="button primary" href="https://for-teacher-ai.vercel.app/app">포티처AI 작업 화면 열기</a></section>
-<section class="card"><h2>나이스 붙여넣기</h2><p>이 창에서 새 탭으로 학교 나이스에 접속하세요. 입력 화면에서 주소창 옆 확장 메뉴의 ForTeacher AI를 누르면 저장 기록이나 CSV·XLSX를 불러올 수 있습니다.</p></section></main>
-<script src="settings.js"></script></html>
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>포티처AI · 작업 공간</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <a class="skip" href="#content">본문으로 이동</a>
+  <aside>
+    <a class="brand" href="https://for-teacher-ai.vercel.app/app" aria-label="포티처AI 작업 공간">FOR TEACHER <i>AI</i></a>
+    <nav aria-label="설치판 메뉴">
+      <a href="https://for-teacher-ai.vercel.app/app">기록 작업</a>
+      <a href="#account">AI 계정</a>
+      <a href="#local-db">로컬 보안 DB</a>
+      <a href="#neis">나이스 입력</a>
+    </nav>
+  </aside>
+  <main id="content" tabindex="-1">
+    <section id="account">
+      <h1>AI 계정</h1>
+      <p class="lead">학생 기록 생성에 사용할 계정을 선택하세요. 무료 크레딧을 모두 사용한 뒤에도 본인 AI 구독 계정으로 이어서 생성할 수 있습니다.</p>
+      <div class="card"><label for="provider">기록 생성에 사용할 계정</label>
+        <select id="provider"><option value="web">포티처AI 크레딧</option><option value="codex">GPT · ChatGPT 계정</option><option value="agy">Antigravity · Google 계정</option><option value="claude">Claude Code · 직접 실행</option></select>
+        <p id="help"></p><div class="buttons"><button id="login" class="primary" hidden>로그인 창 열기</button><button id="accountCheck" hidden>연결 상태 확인</button></div>
+        <a id="install" class="text" target="_blank" rel="noreferrer" hidden>공식 CLI 설치 안내 ↗</a>
+        <p role="status" id="status"></p>
+      </div><a class="button" href="https://for-teacher-ai.vercel.app/app">기록 작업으로 이동</a>
+    </section>
+
+    <section id="local-db" hidden>
+      <h1>로컬 보안 DB</h1>
+      <p class="lead">설치판에서 작성한 모든 학생 기록과 저장본은 외부 서버가 아니라 이 PC 내부에 암호화되어 저장됩니다.</p>
+      <div class="card">
+        <h2>보안 저장 상태</h2>
+        <dl class="stats" id="dbStats">
+          <div><dt>로그인 계정</dt><dd id="dbEmail">확인 중…</dd></div>
+          <div><dt>암호화 방식</dt><dd id="dbEncryption">확인 중…</dd></div>
+          <div><dt>저장 경로</dt><dd id="dbPath" class="mono">확인 중…</dd></div>
+          <div><dt>보관 현황</dt><dd id="dbCounts">확인 중…</dd></div>
+        </dl>
+        <div class="buttons">
+          <button id="refreshDbBtn" type="button">상태 새로고침</button>
+          <button id="importCloudBtn" type="button">기존 웹(클라우드) 저장본 가져오기</button>
+        </div>
+        <p role="status" id="dbStatus" class="text"></p>
+      </div>
+
+      <div class="card">
+        <h2>암호화 백업 · 복원</h2>
+        <p class="lead-small">PC를 교체하거나 포맷하기 전에 비밀번호로 암호화된 백업 파일(.ftbackup)을 저장해 두세요.</p>
+        <label for="backupPassphrase">백업 비밀번호 (4자 이상)</label>
+        <input id="backupPassphrase" type="password" placeholder="백업 암호화 및 복원에 사용할 비밀번호" autocomplete="new-password" />
+        <div class="buttons">
+          <button id="exportBackupBtn" type="button" class="primary">암호화 백업 내보내기</button>
+          <button id="importBackupBtn" type="button">백업 파일에서 복원</button>
+          <input id="backupFileInput" type="file" accept=".ftbackup,application/json" hidden />
+        </div>
+        <p role="status" id="backupStatus" class="text"></p>
+      </div>
+    </section>
+
+    <section id="neis" hidden>
+      <h1>나이스 입력</h1>
+      <p class="lead">별도 크롬 확장 프로그램 설치 없이, 설치판 앱에 내장된 기능으로 내 PC 로컬 DB 기록을 나이스에 바로 붙여넣습니다.</p>
+      <ol class="card steps">
+        <li><strong>작업실에서 기록 저장하기</strong><p>기록 작성실에서 문장을 완성하고 [저장]을 누르면 내 PC 로컬 보안 DB에 안전하게 보관됩니다.</p></li>
+        <li><strong>나이스 탭 열기</strong><p>작업실 화면 좌측 하단의 [나이스 붙여넣기] 버튼을 누르거나, 설치판 브라우저에서 새 탭으로 학교 나이스에 접속하세요.</p></li>
+        <li><strong>내장 패널에서 바로 붙여넣기</strong><p>나이스 화면 우측 하단의 [포티처AI 나이스 입력] 버튼을 눌러 저장본을 선택한 뒤 첫 학생 입력칸을 클릭하고 [시작]을 누르세요. 결과를 확인한 뒤 나이스에서 저장하세요.</p></li>
+      </ol>
+      <div class="buttons">
+        <button id="openNeisFromSettings" type="button" class="primary">나이스 열기</button>
+        <a class="button" href="https://for-teacher-ai.vercel.app/app">기록 작업으로 이동</a>
+      </div>
+    </section>
+  </main>
+  <script src="settings.js"></script>
+</body></html>

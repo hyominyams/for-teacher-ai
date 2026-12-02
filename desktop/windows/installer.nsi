@@ -1,7 +1,10 @@
 Unicode true
 RequestExecutionLevel user
 Name "포티처AI"
-OutFile "..\..\output\windows\ForTeacherAI-Setup-x64.exe"
+!ifndef SETUP_OUTPUT
+!define SETUP_OUTPUT "..\..\output\windows\ForTeacherAI-Setup-x64.exe"
+!endif
+OutFile "${SETUP_OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\ForTeacherAI"
 SetCompressor zlib
 Icon "..\..\.local\build\stage\app.ico"

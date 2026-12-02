@@ -1,26 +1,24 @@
 # 포티처AI Windows 설치판
 
-## Goal 프롬프트
+## 개요
 
-> codex/windows-installer 워크트리에서 Windows x64 사용자용 설치 프로그램을 제작한다. 현재 포티처AI 웹앱의 작업 화면과 폰트, 전체·선택·학생별 생성, 기존 저장본과 나이스 연계를 보존한다. 나이스 붙여넣기 v0.1.17을 내장하고 웹앱 저장본 및 CSV·XLSX 입력을 지원한다. 사용자가 자신의 Windows PC에서 선택한 ChatGPT/Codex 또는 Antigravity CLI 계정으로 생성하고, Claude 개인 구독은 공식 Claude Code에서 직접 요청과 결과를 주고받을 수 있게 한다. 기존 포티처AI 크레딧도 선택할 수 있어야 한다. 설치 EXE와 검증 결과를 제공하고 합성 데이터, 실제 AI 호출, Windows 및 학교 나이스 검증의 범위를 구분한다.
+Windows x64 사용자용 설치 프로그램입니다. 기존 포티처AI 웹앱의 작업 화면과 폰트, 전체·선택·학생별 생성, Google 로그인 및 무료 크레딧 API를 그대로 유지하면서 다음 보안·편의 기능을 내장합니다.
 
-## 사용
-
-1. Windows x64에서 설치 파일을 실행한다. 설치 후 바탕화면의 **포티처AI**를 열고 기존 포티처AI 계정으로 로그인한다.
-2. **시작 → 포티처AI → AI 계정 설정**에서 생성 계정을 고른다. 기본값은 기존 포티처AI 크레딧이다. 개인 계정을 고르면 **로그인 창 열기**로 해당 회사의 공식 CLI를 시작한다. CLI가 없는 PC에서는 설치 안내가 열린다. 설치 후 로그인 창을 다시 연다.
-3. 기존 작업 화면에서 생성한다. GPT와 Antigravity는 해당 CLI 계정으로 요청한다. Claude Code 직접 실행을 선택하면 요청과 결과를 옮길 창이 열린다. 구조화된 작업은 각 단계에서 JSON 답변을 붙여넣는다. 공급자 사용 한도는 각 계정에 적용된다.
-4. 설치판 창에서 새 탭으로 학교 나이스를 열고, 확장 프로그램 메뉴의 **ForTeacher AI NEIS Uploader**를 선택한다. 계정 연결 후 웹앱 기록을 불러오거나 파일을 선택하고 **나이스 패널 열기**를 누른다.
-5. Windows의 설치된 앱에서 제거할 수 있다. 사용자 프로필은 재설치를 위해 로컬 앱 데이터의 ForTeacherAI 폴더에 남는다.
-
-## 구성
-
-Windows 현재 사용자에게 전용 Chrome for Testing 158.0.8127.88, 내장 확장, Node.js 24.23.0 및 네이티브 메시징 실행기를 설치한다. 기존 운영 웹앱에 접속하므로 인터넷 연결이 필요하다. 이 시험 배포본의 브라우저 버전은 설치 파일에 고정되어 있다. 브라우저 보안 업데이트를 배포할 때 패키지의 버전과 다운로드 해시를 갱신해 새 설치 파일을 제공해야 한다.
-
-설치판은 포티처AI 운영 도메인의 최상위 페이지에서 생성·성취기준·윤문·교과 중복 정리·평가계획 분석 요청을 처리한다. 개인 계정을 선택하면 기존 서버 라우트의 입력 검사와 프롬프트를 로컬에서 실행한다. 계정 확인과 저장본 권한 검사는 공개 Supabase 설정과 사용자의 포티처AI 세션으로 수행한다. 공급자 로그인을 관리하는 주체는 각 CLI다.
+1. **내 PC 로컬 암호화 DB (SQLite + AES-256-GCM + Windows DPAPI)**
+   - 작성 중인 초안(`work_logs`), 저장본(`saved_work_logs`), 교과 프로젝트(`subject_projects`) 등 모든 학생 기록을 외부 서버가 아닌 사용자 PC의 `%LOCALAPPDATA%\ForTeacherAI\LocalDB\records.db`에 암호화해 저장합니다.
+   - 마스터 키는 Windows `CryptProtectData` (DPAPI, `CurrentUser`)로 보호되며, 로그인 계정(`user_id`)별로 데이터가 격리됩니다.
+   - 설치판에서 학생 기록 저장 요청이 실패하더라도 클라우드로 자동 전송하지 않습니다(Fail-Closed).
+   - **설정 → 로컬 보안 DB**에서 암호화 백업(`.ftbackup`) 내보내기·복원 및 기존 웹(클라우드) 저장본 1회 가져오기를 지원합니다.
+2. **무료 크레딧 + 개인 AI 구독 계정 연동**
+   - 기본값은 포티처AI 무료·지급 크레딧(웹 API)입니다.
+   - 무료 크레딧이 소진(`402 CREDIT_INSUFFICIENT`)되면 화면에 전환 안내가 표시되어 ChatGPT(Codex), Antigravity(Google), Claude Code 개인 계정으로 바로 이어서 생성할 수 있습니다.
+3. **앱 내장 나이스 자동 붙여넣기 (별도 확장 설치 불필요)**
+   - 별도 크롬 웹 스토어 확장 설치나 계정 재연결 없이, 작업실 하단의 **나이스 붙여넣기** 버튼 또는 나이스 화면 우측 하단의 **포티처AI 나이스 입력** 버튼으로 로컬 보안 DB의 기록을 바로 불러와 붙여넣습니다.
+   - 기존 검증된 학생 번호 대조, 과목 전환, 이어쓰기·덮어쓰기, 최신 기록 재확인 로직을 그대로 사용합니다.
 
 ## 빌드
 
-저장소 루트에서 Node.js 24, npm, Go, Python 3.11 이상과 Pillow, NSIS 3를 사용한다. 의존성 설치 후 배포 대상의 공개 Supabase URL과 공개 익명 키를 환경에 제공한다.
+저장소 루트에서 Node.js 24, npm, Go, Python 3.11 이상과 Pillow, NSIS 3를 사용합니다.
 
 ```sh
 npm ci
@@ -28,12 +26,4 @@ npm ci --prefix desktop
 python3 desktop/windows/package.py
 ```
 
-환경 변수 이름은 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_ANON_KEY`다. NSIS 경로는 `MAKENSIS`로 지정할 수 있다. 빌드 캐시는 프로젝트의 `.local/build`를 사용하며, 결과물은 `output/windows/ForTeacherAI-Setup-x64.exe`다. 개인 프로필, 키와 인증 파일은 빌드에 필요하지 않다.
-
-## 2026-12-01 검증
-
-- 기존 Node 테스트 89개 통과.
-- macOS Chrome for Testing에서 합성 포티처AI 로그인과 합성 학생 입력으로 확장 → 네이티브 메시징 → 실제 Codex 및 Antigravity CLI → 생성 결과 반환 확인.
-- 실제 HWPX 테스트 파일을 설치판의 파서에 전달하고 모의 구조화 응답으로 교과 정보 반환 및 인증 누락 거절 확인.
-- 나이스 모의 화면에서 v0.1.17 팝업의 계정, CSV, 초기화, 과목 전환, 선택 복원, 이어쓰기·덮어쓰기, 최신 기록 재확인 검증.
-- NSIS 파일 무결성 검사 통과. Windows 실기 설치·제거, 공급자 첫 로그인, Windows Claude 대화상자, 학교 보안 모듈·인증서 및 운영 나이스 입력은 미검증. 설치 파일은 코드 서명 전 시험판이다.
+필수 환경 변수는 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_ANON_KEY`이며, NSIS 실행 파일 경로는 `MAKENSIS`, 출력 파일 경로는 `SETUP_OUTPUT`으로 지정할 수 있습니다.

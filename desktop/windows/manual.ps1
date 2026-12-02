@@ -31,14 +31,31 @@ Add-Label '아래 요청을 복사해 본인의 Claude Code에서 실행하세�
 $request = Add-TextBox
 $request.ReadOnly = $true
 $request.Text = $promptText
-Add-Label 'Claude의 최종 답변을 붙여넣으세요.'
+$open = New-Object Windows.Forms.Button
+$open.Text = '요청 복사 후 Claude Code 열기'
+$open.AutoSize = $true
+$open.Add_Click({
+  try {
+    [Windows.Forms.Clipboard]::SetText($request.Text)
+    $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) '포티처AI\포티처AI Claude Code.lnk'
+    if ($env:FORTEACHER_MODEL) {
+      Start-Process -FilePath $env:ComSpec -ArgumentList '/d /k ""%FORTEACHER_LOGIN_SCRIPT%" claude"' -ErrorAction Stop
+    } else {
+      Start-Process -FilePath $shortcut -ErrorAction Stop
+    }
+  } catch {
+    [void][Windows.Forms.MessageBox]::Show('요청을 직접 복사한 뒤 시작 메뉴에서 Claude Code를 열어주세요.')
+  }
+})
+$layout.Controls.Add($open)
+Add-Label 'Claude Code에 요청을 붙여넣고 실행한 뒤, 최종 답변을 여기에 붙여넣으세요.'
 $answer = Add-TextBox
 $ok = New-Object Windows.Forms.Button
 $ok.Text = '결과 적용'
 $ok.AutoSize = $true
 $ok.Add_Click({ if ($answer.Text.Trim()) { $form.DialogResult = 'OK' } })
 $layout.Controls.Add($ok)
-foreach ($size in @(0,50,0,50,0)) {
+foreach ($size in @(0,50,0,0,50,0)) {
   $style = New-Object Windows.Forms.RowStyle
   if ($size) { $style.SizeType = 'Percent'; $style.Height = $size } else { $style.SizeType = 'AutoSize' }
   [void]$layout.RowStyles.Add($style)

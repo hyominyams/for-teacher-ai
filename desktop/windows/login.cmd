@@ -15,5 +15,9 @@ call agy
 exit /b %errorlevel%
 :claude
 where claude >nul 2>&1 || (start "" "https://code.claude.com/docs/en/setup" & exit /b 1)
+if defined FORTEACHER_MODEL goto claude_model
 call claude
+exit /b %errorlevel%
+:claude_model
+call claude --model "%FORTEACHER_MODEL%"
 exit /b %errorlevel%
