@@ -191,3 +191,45 @@
     padding-right: 0 !important;
   }
 }
+
+.desktop-app {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+}
+.desktop-app[data-navigation="full"] { grid-template-columns: 216px minmax(0, 1fr); }
+.desktop-app[data-navigation="compact"] { grid-template-columns: 62px minmax(0, 1fr); }
+.desktop-content { min-width: 0; container: desktop-content / inline-size; }
+.desktop-content .app-page { padding-top: 30px; }
+.desktop-content .workspace-save { padding: 12px; }
+.desktop-content .workspace-save input,
+.desktop-content .workspace-save button { min-height: 36px; }
+.desktop-content .workspace-save input#work-log-title { height: 38px; }
+.desktop-content .workspace-save [aria-label="작성 설정과 가져오기"] > div { min-width: 0; }
+.desktop-content .workspace-table-scroll { overflow-x: auto; }
+.desktop-content .workspace-table-head { position: relative; top: auto; }
+@container desktop-content (min-width: 1000px) {
+  .desktop-content .workspace-save-line { flex-flow: row wrap; align-items: end; }
+  .desktop-content .workspace-save-line > div:first-child { min-width: 15rem; }
+  .desktop-content .workspace-table-lg { overflow: visible; }
+  .desktop-content .workspace-table-head-lg { position: sticky; top: 0; }
+}
+@container desktop-content (min-width: 1240px) {
+  .desktop-content .workspace-table-xl { overflow: visible; }
+  .desktop-content .workspace-table-head-xl { position: sticky; top: 0; }
+}
+@container desktop-content (min-width: 1480px) {
+  .desktop-content .workspace-table-2xl { overflow: visible; }
+  .desktop-content .workspace-table-head-2xl { position: sticky; top: 0; }
+}
+@media (max-width: 1199px) {
+  .desktop-app[data-navigation="full"] { grid-template-columns: 62px minmax(0, 1fr); }
+}
+
+.desktop-content .desktop-home { padding-bottom: 36px; }
+.desktop-content .desktop-ai-picker > div:first-child { margin-bottom: 10px; }
+.desktop-content .desktop-ai-picker > button + button { margin-left: 6px; }
+.desktop-content .desktop-ai-actions summary::-webkit-details-marker { display: none; }
+@container desktop-content (min-width: 740px) {
+  .desktop-content .desktop-provider-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

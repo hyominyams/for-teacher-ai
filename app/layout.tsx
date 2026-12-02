@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
+import { DesktopAppFrame } from "@/components/desktop/DesktopAppFrame";
 import { ThemeProvider } from "@/components/theme-provider";
 import { LandingRouteGuard } from "@/components/auth/LandingRouteGuard";
 import { DesktopSessionSync } from "@/components/desktop/DesktopSessionSync";
@@ -48,9 +47,7 @@ export default function RootLayout({
         >
           <LandingRouteGuard>
             <DesktopSessionSync />
-            <Navbar />
-            {children}
-            <Footer />
+            <DesktopAppFrame>{children}</DesktopAppFrame>
           </LandingRouteGuard>
         </ThemeProvider>
       </body>

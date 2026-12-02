@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { DesktopModelPicker } from "./DesktopModelPicker";
-import Link from "next/link";
 import {
     DESKTOP_CONFIG_CHANGED_EVENT,
     DESKTOP_PROVIDER_META,
@@ -17,7 +16,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { workspaceControlClassName } from "@/components/workspace/WorkspaceControls";
 import { cn } from "@/lib/utils";
-import { Loader2, LogIn, Settings2 } from "lucide-react";
+import { ChevronDown, LogIn, Sparkles } from "lucide-react";
 
 const PROVIDER_ORDER: DesktopAiProvider[] = ["web", "codex", "agy", "claude"];
 
@@ -78,20 +77,12 @@ export function DesktopAiBar({ disabled }: { disabled?: boolean }) {
     };
 
     return (
-        <div className="col-span-2 flex min-w-0 max-w-full flex-wrap items-end gap-2 sm:basis-full">
-            <style jsx global>{`
-                div:has(> fieldset #desktop-ai-provider) { flex-wrap: wrap; }
-                div:has(> fieldset #desktop-ai-provider) > div:first-child { flex-basis: 100%; }
-                fieldset:has(#desktop-ai-provider) { flex: 1 1 36rem; }
-            `}</style>
-            <div className="flex w-full items-center gap-2">
-                <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold leading-4", isLocal
-                    ? "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300"
-                    : "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300")}>
-                    <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-                    {isLocal ? "본인 구독 사용량" : "포티처AI 크레딧"}
-                </span>
-            </div>
+        <details className="desktop-ai-actions relative col-span-2">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900">
+                <Sparkles aria-hidden="true" className="size-3.5 text-sky-700 dark:text-sky-300" />
+                {DESKTOP_PROVIDER_META[activeProvider].shortLabel}<ChevronDown aria-hidden="true" className="size-3.5" />
+            </summary>
+            <div className="desktop-ai-picker absolute left-0 top-full z-30 mt-2 w-[min(22rem,72vw)] rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900">
             <div className="min-w-0 flex-[1_1_155px] space-y-2 sm:max-w-48">
                 <label htmlFor="desktop-ai-provider" className="block text-xs font-semibold leading-4 text-slate-800 dark:text-slate-200">
                     생성 AI 계정
@@ -129,20 +120,12 @@ export function DesktopAiBar({ disabled }: { disabled?: boolean }) {
                 </button>
             )}
 
-            <Link
-                href="/app/desktop-settings"
-                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[12px] border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                title="AI 계정 · 모델 · 로컬 보안 DB 설정"
-            >
-                <Settings2 className="size-3.5" />
-                계정 설정
-            </Link>
-
             {statusNote && (
                 <p role="status" className="w-full break-words text-[11px] font-semibold text-sky-700 dark:text-sky-300">
                     {statusNote}
                 </p>
             )}
-        </div>
+            </div>
+        </details>
     );
 }

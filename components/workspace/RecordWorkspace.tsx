@@ -15,7 +15,8 @@ import {
     ChevronDown,
     Download,
     FileSpreadsheet,
-    PlugZap
+    PlugZap,
+    ClipboardList
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ import { appendRecordText, type GenerationMode } from "@/lib/record-generation";
 import type { AchievementLevel, CriteriaLevels, ParsedSubjectPlanSubject, Student, SubjectAssessmentInfo, SubjectGlobalConfig } from "@/types";
 import { WorkLogSessionBar } from "@/components/workspace/WorkLogSessionBar";
 import { fetchDesktopConfig, isDesktopApp, openDesktopNeisWindow } from "@/lib/desktop-client";
+import { useDesktopLeaveGuard } from "@/components/desktop/DesktopAppFrame";
 import { DesktopAiBar } from "@/components/desktop/DesktopAiBar";
 import type { SubjectCopyScope } from "@/components/workspace/WorkLogCopyDialog";
 import { SubjectSaveTargetDialog } from "@/components/workspace/SubjectSaveTargetDialog";
@@ -431,11 +433,13 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
         const leaveLink = (event: MouseEvent) => {
             const link = (event.target as Element)?.closest?.("a");
             if (!link || link.target === "_blank" || event.metaKey || event.ctrlKey || link.href === window.location.href) return;
+            // The desktop sidebar waits for the editor save before performing client navigation.
+            if (desktopMode && link.hasAttribute("data-save-before-navigation")) return;
             if (!confirm("저장하지 않은 수정 내용이 있습니다. 이 화면을 나가시겠습니까?")) { event.preventDefault(); event.stopImmediatePropagation(); }
         };
         window.addEventListener("beforeunload", beforeUnload); document.addEventListener("click", leaveLink, true);
         return () => { window.removeEventListener("beforeunload", beforeUnload); document.removeEventListener("click", leaveLink, true); };
-    }, [editorDirty]);
+    }, [desktopMode, editorDirty]);
 
     const persistSavedEdits = useCallback((overrideStudents?: Student[], automatic = false) => {
         const snapshot = overrideStudents
@@ -1721,6 +1725,22 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
         }
         invalidateWorkspace(); setStudents([]); setIsWorkLogLoading(true); router.push(url); return true;
     };
+    useDesktopLeaveGuard(async () => {
+        if (logBusy || isWorkLogLoading || isSubjectPlanImporting || students.some(student => student.isGenerating)) {
+            setLogError("진행 중인 작업을 마친 뒤 이동해 주세요.");
+            return false;
+        }
+        if (isSavedEditor) {
+            if (!editorDirty) return true;
+            if (logTitle.trim()) return persistSavedEdits();
+            setLogError("작업 이름을 입력한 뒤 이동해 주세요.");
+            return false;
+        }
+        if (activeTabId === "docs") return true;
+        if (students.length > 0 && await saveWorkLog(true)) return true;
+        setLogError("현재 입력을 저장하지 못했습니다. 다시 시도해 주세요.");
+        return false;
+    });
     const changeCategory = async (id: string) => {
         if (logBusy || isWorkLogLoading || isSubjectPlanImporting || id === activeTabId) return;
         if (isSavedEditor) await leaveEditor(`/app/workspace/${id}`);
@@ -1928,7 +1948,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
     return (
         <div className="min-h-screen bg-[#FAFBFF] dark:bg-background transition-colors duration-300">
 
-            <main className="pt-24 pb-12">
+            <main className="app-page pt-24 pb-12">
                 <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8">
                     <header className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
                         <div className="min-w-0">
@@ -1947,7 +1967,14 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
                                     </button>;
                                 })}
                             </nav>
-                            <a href="/extension/bridge" target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"><PlugZap aria-hidden="true" className="size-4" />나이스 확장 연결</a>
+                            {desktopMode ? (
+                                <Button type="button" variant="outline" className="h-9" disabled={openingNeis || workspaceLocked || isSubjectPlanImporting}
+                                    onClick={() => void startNeisPaste()}>
+                                    <ClipboardList aria-hidden="true" />{openingNeis ? "준비 중…" : "나이스에 붙여넣기"}
+                                </Button>
+                            ) : (
+                                <a href="/extension/bridge" target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"><PlugZap aria-hidden="true" className="size-4" />나이스 확장 연결</a>
+                            )}
                         </div>
                     </header>
                     <WorkLogSessionBar key={requestedLogId || `${activeTabId}:${activeSubjectScopeKey}`} saving={logBusy} editing={isSavedEditor} project={!!activeProjectTitle && !isSavedEditor && !linkedDraft} title={logTitle} onTitle={setLogTitle}
@@ -2094,15 +2121,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
                             />
                         ) : <PlaceholderWorkspace title={activeTab.title} onBack={() => changeCategory("behavior")} />}
                     </fieldset>
-                    {desktopMode ? (
-                        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-slate-900">
-                            <p className="text-sm text-slate-700 dark:text-slate-300">
-                                {activeTabId === "subject" ? "여러 과목을 작성·저장한 뒤, 나이스에서 과목을 바꿔가며 붙여넣으세요." : "기록을 작성·저장한 뒤, 나이스에서 학생별 내용을 확인하고 붙여넣으세요."}
-                            </p>
-                            <Button type="button" disabled={openingNeis || workspaceLocked || isSubjectPlanImporting}
-                                onClick={() => void startNeisPaste()}>{openingNeis ? "준비 중…" : "나이스에 붙여넣기"}</Button>
-                        </div>
-                    ) : (
+                    {!desktopMode && (
                         <p className="mt-5 text-xs leading-6 text-slate-500">나이스에 가져갈 기록은 먼저 저장하세요. <a href="https://chromewebstore.google.com/detail/forteacher-ai-neis-upload/kccpnhgkaombpfajdjgonenibmglpcmp?hl=ko" target="_blank" rel="noreferrer" className="underline underline-offset-4">크롬 확장 프로그램 설치</a></p>
                     )}
                 </div>

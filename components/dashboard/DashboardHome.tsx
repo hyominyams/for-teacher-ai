@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Chrome, FileText, History, Loader2, MonitorPlay, Settings2, ShieldCheck, Sparkles, UserRoundCheck } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Chrome, FileText, History, Loader2, MonitorPlay, ShieldCheck, Sparkles, UserRoundCheck } from "lucide-react";
 import { useAppSession } from "@/components/auth/use-app-session";
 import styles from "@/components/dashboard/dashboard.module.css";
 import {
@@ -16,15 +16,15 @@ import {
 } from "@/lib/desktop-client";
 
 const subscribeDesktopMode = () => () => {};
-const serverDesktopMode = () => false;
+const serverDesktopMode = () => process.env.NEXT_PUBLIC_FORTEACHER_DESKTOP === "1";
 
 function CardArrow() {
     return <span className={styles.cardArrow} aria-hidden="true"><ArrowUpRight size={20} /></span>;
 }
 
 export default function DashboardHome() {
-    const { ready, name } = useAppSession();
     const desktopMode = useSyncExternalStore(subscribeDesktopMode, isDesktopApp, serverDesktopMode);
+    const { ready, name } = useAppSession({ includeName: !desktopMode });
     const [desktopConfig, setDesktopConfig] = useState<DesktopConfig | null>(null);
 
     useEffect(() => {
@@ -47,13 +47,15 @@ export default function DashboardHome() {
     const activeProvider = desktopConfig?.provider ?? "web";
 
     return (
-        <main className={styles.dashboard}>
+        <main className={desktopMode ? `${styles.dashboard} app-page desktop-home` : styles.dashboard}>
             <div className={styles.container}>
                 <header className={styles.intro}>
                     <div>
-                        <p className={styles.eyebrow}><span /> {desktopMode ? "WINDOWS DESKTOP WORKSPACE" : "TEACHER’S WORKSPACE"}</p>
-                        <h1>{name ? `${name} 선생님,` : "선생님,"}<br className={styles.mobileBreak} /> 오늘은 어떤 기록을 남길까요?</h1>
-                        <p className={styles.introDescription}>형식을 다듬느라 본질을 놓치지 않도록</p>
+                        {desktopMode ? <h1>오늘은 어떤 기록을 남길까요?</h1> : <>
+                            <p className={styles.eyebrow}><span /> TEACHER’S WORKSPACE</p>
+                            <h1>{name ? `${name} 선생님,` : "선생님,"}<br className={styles.mobileBreak} /> 오늘은 어떤 기록을 남길까요?</h1>
+                            <p className={styles.introDescription}>형식을 다듬느라 본질을 놓치지 않도록</p>
+                        </>}
                     </div>
                     <Link href="/resource/guide" className={styles.guideLink}><BookOpen size={16} /> 사용 가이드 <ArrowUpRight size={15} /></Link>
                 </header>
@@ -65,7 +67,7 @@ export default function DashboardHome() {
                     >
                         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                                <ShieldCheck className="size-3.5" /> 내 PC 로컬 보안 DB 암호화 저장 중
+                                <ShieldCheck className="size-3.5" /> 이 PC에 암호화 저장
                             </span>
                             <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 font-bold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
                                 <Sparkles className="size-3.5 shrink-0" />
@@ -73,12 +75,7 @@ export default function DashboardHome() {
                             </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <Link
-                                href="/app/desktop-settings"
-                                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
-                            >
-                                <Settings2 className="size-3.5" /> AI 계정 · 모델 설정
-                            </Link>
+
                             <button
                                 type="button"
                                 onClick={() => void openDesktopNeisWindow(desktopConfig?.neisUrl)}

@@ -80,6 +80,8 @@ app.whenReady().then(async () => {
     dt.items.add(new File(['번호,이름,내용\\n1,가상,파일 문장\\n3,가상,셋째 문장'], 'records.csv', {type:'text/csv'}));
     const picker=document.getElementById('csvFile'); picker.files=dt.files; picker.dispatchEvent(new Event('change'));`);
   await until(()=>panel.executeJavaScript("!document.getElementById('openOverlay').disabled"),'file imported');
+  assert.equal(await panel.executeJavaScript("document.querySelector('.record-name')"), null);
+  assert.equal(await panel.executeJavaScript("document.querySelector('.record-id').textContent"), "1번");
   await panel.executeJavaScript("document.getElementById('openOverlay').click()");
   await until(()=>work.executeJavaScript("!!document.querySelector('#ft-expected-subject')"),'file overlay opened');
   await work.executeJavaScript(`document.querySelector('#ft-expected-subject').value='수학';

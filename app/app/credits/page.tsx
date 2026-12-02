@@ -46,7 +46,7 @@ export default function CreditsPage(){
         catch(e){if(version===seq.current)setError(e instanceof Error?e.message:"결과를 불러오지 못했습니다.");}
         finally{setReplaying(null);}
     }
-    return <main className="mx-auto min-h-[80vh] max-w-5xl px-5 pb-20 pt-28 sm:px-8 sm:pt-32">
+    return <main className="app-page mx-auto min-h-[80vh] max-w-5xl px-5 pb-20 pt-28 sm:px-8 sm:pt-32">
         <Link href="/app" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4"/>작성 화면으로</Link>
         <div className="mb-8 mt-7 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-3xl font-bold tracking-tight">내 크레딧</h1><p className="mt-3 text-sm text-muted-foreground">사용한 만큼 차감하고, 내역은 투명하게 확인합니다.</p></div><Button variant="outline" onClick={()=>void load()} disabled={loading}><RefreshCw className={`mr-2 size-4 ${loading?"animate-spin":""}`}/>새로고침</Button></div>
         {error&&<div role="alert" className="mb-5 rounded-xl bg-destructive/10 p-4 text-sm text-destructive">{error} <Link href="/login" className="underline">로그인 확인</Link></div>}

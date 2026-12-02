@@ -41,8 +41,8 @@ export function WorkLogSessionBar(p: Props) {
         requestAnimationFrame(() => copyTrigger.current?.focus());
     };
 
-    return <section className={cn(workspaceCardClassName, "mb-4 p-4")} aria-label="작업로그 저장">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
+    return <section className={cn(workspaceCardClassName, "workspace-save mb-4 p-4")} aria-label="작업로그 저장">
+        <div className="workspace-save-line flex flex-col gap-3 xl:flex-row xl:items-end">
             <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <label htmlFor="work-log-title" className="text-xs font-semibold leading-4 text-slate-800 dark:text-slate-200">{p.project ? "프로젝트명" : "작업 이름"}</label>

@@ -27,6 +27,7 @@ const FILE_SELECTORS = {
 };
 
 const $ = (id) => document.getElementById(id);
+const numberOnlyPreview = document.body?.getAttribute("data-record-identity") === "number";
 const csvFile = $("csvFile"), parseClipboard = $("parseClipboard");
 const downloadTemplate = $("downloadTemplate"), fileHelp = $("fileHelp");
 const recordCount = $("recordCount"), recordSummary = $("recordSummary"), recordTable = $("recordTable");
@@ -480,7 +481,7 @@ function getCategoryLabel() {
   return getFileBucket()?.label || `${baseLabel} · 내 파일`;
 }
 function renderAccount() {
-  const email = session?.user?.email || "";
+  const email = numberOnlyPreview ? "" : session?.user?.email || "";
   accountBadge.textContent = session ? "연결 완료" : "미연결";
   accountBadge.classList.toggle("connected", Boolean(session));
   accountState.textContent = email || (session ? "웹앱 계정이 연결되었습니다." : "웹앱 계정을 연결하면 작업로그를 불러올 수 있습니다.");
@@ -514,11 +515,11 @@ function renderRecords() {
   }
 
   recordTable.innerHTML = [
-    `<div class="record-row header"><div>번호</div><div>이름</div><div>내용</div></div>`,
+    `<div class="record-row header"><div>번호</div>${numberOnlyPreview ? "" : "<div>이름</div>"}<div>내용</div></div>`,
     ...records.map((record) => `
       <div class="record-row">
-        <div class="record-id">${escapeHTML(record.id || "-")}</div>
-        <div class="record-name" title="${escapeHTML(record.name || "")}">${escapeHTML(record.name || "-")}</div>
+        <div class="record-id">${escapeHTML(record.id || "-")}${numberOnlyPreview && record.id ? "번" : ""}</div>
+        ${numberOnlyPreview ? "" : `<div class="record-name" title="${escapeHTML(record.name || "")}">${escapeHTML(record.name || "-")}</div>`}
         <div class="record-text" title="${escapeHTML(record.text || "")}">${escapeHTML(record.text || "")}</div>
       </div>
     `)
@@ -615,10 +616,11 @@ async function runOnActiveTab(action, payload, requestEpoch = epoch) {
 
 function getPayload() {
   return {
-    records,
+    records: numberOnlyPreview ? records.map(({ id, text }) => ({ id, text })) : records,
     subjectName: activeSource === "web" && category.value === "subject" ? loadedLog?.subjectName : "",
     matchStudentNumber: activeSource === "csv",
     category: category.value,
+    numberOnlyPreview,
     selector: getSelectorForCategory(),
     fallbackSelector: NEIS_GRID_EDITABLE_SELECTOR,
     delayMs: delay.value === "" ? 300 : Math.min(2000, Math.max(0, Number(delay.value) || 0)),
@@ -914,7 +916,7 @@ async function runUploaderInPage(action, payload) {
             <button type="button" class="ft-retry" hidden>다시 불러오기</button>
           </div>
           <div class="ft-actions">
-            <button class="ft-button primary ft-start" type="button">시작</button>
+            <button class="ft-button primary ft-start" type="button">${payload.numberOnlyPreview ? "붙여넣기 시작" : "시작"}</button>
             <button class="ft-button ft-detect" type="button">선택 확인</button>
           </div>
         </div>

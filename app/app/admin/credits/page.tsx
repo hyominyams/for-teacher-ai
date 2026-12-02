@@ -43,7 +43,7 @@ export default function AdminCredits(){
         try{await creditRequest("/api/admin/credits",{method:"POST",body:JSON.stringify({action:"release",userId:job.user_id,requestId:job.request_id,reason:note.trim()})});setMessage("확인 중이던 예약을 해제했습니다.");window.dispatchEvent(new Event(CREDIT_CHANGED_EVENT));await load(query,offset);}
         catch(e){setError(e instanceof Error?e.message:"예약을 해제하지 못했습니다.");}finally{setBusy(false);}
     }
-    return <main className="mx-auto min-h-[80vh] max-w-6xl px-5 pb-20 pt-28 sm:px-8 sm:pt-32">
+    return <main className="app-page mx-auto min-h-[80vh] max-w-6xl px-5 pb-20 pt-28 sm:px-8 sm:pt-32">
         <Link href="/app/credits" className="text-sm text-primary">← 내 크레딧</Link><h1 className="mt-7 text-3xl font-bold tracking-tight">크레딧 관리</h1><p className="mb-8 mt-3 text-sm text-muted-foreground">100크레딧 = API 원가 $1 · 기본 지급 30크레딧 · 관리자 권한은 서버에서 확인합니다.</p>
         {error&&<p role="alert" className="mb-5 rounded-xl bg-destructive/10 p-4 text-sm text-destructive">{error}</p>}{message&&<p role="status" className="mb-5 rounded-xl bg-primary/10 p-4 text-sm">{message}</p>}
         {loading&&!data&&<p role="status">회원 정보를 확인 중입니다.</p>}

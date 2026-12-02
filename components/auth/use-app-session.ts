@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
-export function useAppSession() {
+export function useAppSession({ includeName = true } = {}) {
     const router = useRouter();
     const [sessionState, setSessionState] = useState({ ready: false, name: "" });
 
@@ -21,6 +21,7 @@ export function useAppSession() {
             }
             const userId = session.user.id;
             setSessionState({ ready: true, name: "" });
+            if (!includeName) return;
             const { data } = await supabase.from("profiles").select("full_name").eq("id", userId).single();
             if (mounted && currentUserId === userId) setSessionState({ ready: true, name: data?.full_name || "" });
         };
@@ -29,7 +30,7 @@ export function useAppSession() {
         });
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => { void applySession(session); });
         return () => { mounted = false; subscription.unsubscribe(); };
-    }, [router]);
+    }, [includeName, router]);
 
     return sessionState;
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DesktopModelPicker } from "./DesktopModelPicker";
-import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAppSession } from "@/components/auth/use-app-session";
 import { supabase } from "@/lib/supabase";
 import {
@@ -23,14 +23,12 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
-    ArrowLeft,
     CheckCircle2,
     CloudDownload,
     Database,
     Download,
     ExternalLink,
     HardDrive,
-    KeyRound,
     Loader2,
     LogIn,
     RefreshCw,
@@ -50,9 +48,6 @@ interface ProviderRuntimeState {
 }
 
 interface DbStats {
-    email: string;
-    encryptionMode: string;
-    dbPath: string;
     savedCount: number;
     archivedCount: number;
     draftCount: number;
@@ -69,13 +64,17 @@ function emptyProviderState(installed = false): ProviderRuntimeState {
 }
 
 export function DesktopSettingsView() {
-    const { ready } = useAppSession();
+    const { ready } = useAppSession({ includeName: false });
+    const router = useRouter();
+    const params = useSearchParams();
+    const section = params.get("tab");
+    const tab = section === "db" || section === "neis" ? section : "ai";
     const [config, setConfig] = useState<DesktopConfig>({
         provider: "web",
         models: { codex: "", agy: "", claude: "" },
         neisUrl: "https://neis.go.kr",
     });
-    const [version, setVersion] = useState("0.3.3");
+    const [version, setVersion] = useState("0.3.4");
     const [providerStates, setProviderStates] = useState<Record<LocalAiProvider, ProviderRuntimeState>>({
         codex: emptyProviderState(),
         agy: emptyProviderState(),
@@ -159,9 +158,6 @@ export function DesktopSettingsView() {
             const data = await res.json();
             if (!res.ok) throw new Error(data?.error || "로컬 DB 상태를 확인하지 못했습니다.");
             setDbStats({
-                email: data.email || "",
-                encryptionMode: data.encryptionMode || "AES-256-GCM",
-                dbPath: data.dbPath || "",
                 savedCount: data.savedCount ?? 0,
                 archivedCount: data.archivedCount ?? 0,
                 draftCount: data.draftCount ?? 0,
@@ -200,7 +196,7 @@ export function DesktopSettingsView() {
                 ...prev,
                 [provider]: {
                     ...prev[provider],
-                    message: `${DESKTOP_PROVIDER_META[provider].shortLabel} 로그인 창을 열었습니다. 로그인을 마친 뒤 [연결 상태 확인]을 눌러주세요.`,
+                    message: `로그인을 마친 뒤 상태를 확인해 주세요.`,
                 },
             }));
         } catch (error) {
@@ -316,32 +312,12 @@ export function DesktopSettingsView() {
     }
 
     return (
-        <main className="min-h-screen bg-slate-50/70 pb-20 pt-28 dark:bg-slate-950">
+        <main className="app-page min-h-screen bg-slate-50/70 pb-20 pt-28 dark:bg-slate-950">
             <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <Link
-                            href="/app"
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                        >
-                            <ArrowLeft className="size-3.5" /> 메인 작업 공간으로
-                        </Link>
-                        <div className="mt-2 flex flex-wrap items-center gap-2.5">
-                            <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                                설치판 설정
-                            </h1>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-bold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-                                Windows Desktop v{version}
-                            </span>
-                        </div>
-                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                            생성 계정과 이 PC의 저장 설정을 관리합니다.
-                        </p>
-                    </div>
-                    <Button type="button" onClick={() => void handleOpenNeis()} className="h-10 rounded-xl bg-teal-600 px-4 text-xs font-bold text-white hover:bg-teal-700">
-                        <MonitorPlay className="mr-1.5 size-4" /> 나이스 자동 입력 열기
-                    </Button>
-                </div>
+                <header className="mb-4 flex flex-wrap items-baseline gap-3">
+                    <h1 className="text-2xl font-bold tracking-tight">{tab === "ai" ? "AI 계정" : "설정"}</h1>
+                    <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">v{version}</span>
+                </header>
 
                 {globalNotice && (
                     <div role="status" className="mb-5 flex items-center gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-800 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-200">
@@ -350,167 +326,76 @@ export function DesktopSettingsView() {
                     </div>
                 )}
 
-                <Tabs defaultValue={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "neis" ? "neis" : "ai"} className="space-y-6">
+                <Tabs value={tab} onValueChange={next => {
+                    const query = new URLSearchParams(params);
+                    if (next === "ai") query.delete("tab");
+                    else query.set("tab", next);
+                    router.replace("/app/desktop-settings" + (query.size ? "?" + query.toString() : ""), { scroll: false });
+                }} className="space-y-5">
                     <TabsList className="grid w-full max-w-md grid-cols-3 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
                         <TabsTrigger value="ai" className="rounded-xl text-xs font-bold">
-                            <Sparkles className="mr-1.5 size-3.5" /> AI 계정 · 모델
+                            <Sparkles className="mr-1.5 size-3.5" /> AI 계정
                         </TabsTrigger>
                         <TabsTrigger value="db" className="rounded-xl text-xs font-bold">
-                            <ShieldCheck className="mr-1.5 size-3.5" /> 로컬 보안 DB
+                            <ShieldCheck className="mr-1.5 size-3.5" /> 저장·백업
                         </TabsTrigger>
                         <TabsTrigger value="neis" className="rounded-xl text-xs font-bold">
-                            <MonitorPlay className="mr-1.5 size-3.5" /> 나이스 입력
+                            <MonitorPlay className="mr-1.5 size-3.5" /> 나이스 접속
                         </TabsTrigger>
                     </TabsList>
 
                     {/* Tab 1: AI Accounts & Model Picker */}
                     <TabsContent value="ai" className="space-y-4">
-                        {/* 포티처AI 무료 크레딧 기본 카드 */}
-                        <section
-                            className={cn(
-                                "rounded-2xl border bg-white p-5 transition-all dark:bg-slate-900",
-                                config.provider === "web"
-                                    ? "border-sky-400 ring-2 ring-sky-100 dark:border-sky-600 dark:ring-sky-950"
-                                    : "border-slate-200 dark:border-slate-800"
-                            )}
-                        >
-                            <div className="flex flex-wrap items-start justify-between gap-4">
-                                <div className="space-y-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                                            {DESKTOP_PROVIDER_META.web.label}
-                                        </h2>
-                                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                            {DESKTOP_PROVIDER_META.web.badge}
-                                        </span>
-                                        {config.provider === "web" && (
-                                            <span className="rounded-full bg-sky-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                                                현재 사용 중
-                                            </span>
-                                        )}
-                                    </div>
-                                    <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                                        포티처AI 크레딧에서 차감합니다.
-                                    </p>
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant={config.provider === "web" ? "secondary" : "outline"}
-                                    disabled={config.provider === "web"}
-                                    onClick={() => void handleSelectProvider("web")}
-                                    className="h-9 rounded-xl px-4 text-xs font-bold"
-                                >
-                                    {config.provider === "web" ? "선택됨" : "포티처AI 크레딧 사용"}
-                                </Button>
+                        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+                            <div className="flex items-center gap-3">
+                                <h2 className="text-sm font-bold">포티처AI 크레딧</h2>
+                                {config.provider === "web" && <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">사용 중</span>}
                             </div>
+                            {config.provider !== "web" && <Button type="button" variant="outline" size="sm" onClick={() => void handleSelectProvider("web")}>크레딧 사용</Button>}
                         </section>
-
-                        {/* Personal AI Subscription Cards: ChatGPT, Antigravity, Claude */}
-                        <div className="grid gap-4 md:grid-cols-3">
-                            {LOCAL_PROVIDERS.map((provider) => {
+                        <div className="desktop-provider-grid grid items-start gap-3">
+                            {LOCAL_PROVIDERS.map(provider => {
                                 const meta = DESKTOP_PROVIDER_META[provider];
                                 const state = providerStates[provider];
                                 const active = config.provider === provider;
-                                return (
-                                    <section
-                                        key={provider}
-                                        className={cn(
-                                            "flex min-w-0 flex-col justify-between rounded-2xl border bg-white p-5 transition-all dark:bg-slate-900",
-                                            active
-                                                ? "border-sky-400 ring-2 ring-sky-100 dark:border-sky-600 dark:ring-sky-950"
-                                                : "border-slate-200 dark:border-slate-800"
-                                        )}
-                                    >
-                                        <div className="space-y-4">
-                                            <div>
-                                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                                                        {meta.label}
-                                                    </h2>
-                                                    {active && (
-                                                        <span className="rounded-full bg-sky-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                                                            사용 중
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                                    <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                                                        {meta.badge}
-                                                    </span>
-                                                    <span role="status" className={cn(
-                                                        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold",
-                                                        state.checking || state.connected === null
-                                                            ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                                                            : state.connected
-                                                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                                                : "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
-                                                    )}>
-                                                        {state.checking ? <Loader2 aria-hidden="true" className="size-3 animate-spin" /> : <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />}
-                                                        {state.checking ? "확인 중" : state.connected === true ? "연결됨" : state.connected === false ? (state.installed ? "로그인 필요" : "CLI 설치 필요") : "미확인"}
-                                                    </span>
-                                                </div>
-                                                <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                                                    {meta.shortLabel} 구독 사용
-                                                </p>
-                                            </div>
-
-                                            {/* Login & Connection Check Buttons */}
-                                            <div className="grid grid-cols-1 gap-2">
-                                                <Button
-                                                    type="button"
-                                                    onClick={() => void handleLoginProvider(provider)}
-                                                    className="h-10 w-full rounded-xl bg-slate-900 text-xs font-bold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
-                                                >
-                                                    <LogIn className="mr-1.5 size-4" />
-                                                    {meta.loginLabel}
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    disabled={state.checking}
-                                                    onClick={() => void handleCheckProvider(provider)}
-                                                    className="h-9 w-full rounded-xl border-slate-200 text-xs font-semibold dark:border-slate-700"
-                                                >
-                                                    {state.checking ? (
-                                                        <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                                                    ) : (
-                                                        <KeyRound className="mr-1.5 size-3.5" />
-                                                    )}
-                                                    {meta.checkLabel}
-                                                </Button>
-                                            </div>
-
+                                const label = state.checking ? "확인 중" : state.connected ? "연결됨"
+                                    : state.installed ? "연결 필요" : "설치 필요";
+                                return <section key={provider} aria-label={meta.shortLabel} className={cn(
+                                    "space-y-3 rounded-xl border bg-white p-4 dark:bg-slate-900",
+                                    active ? "border-sky-500 dark:border-sky-600" : "border-slate-200 dark:border-slate-800"
+                                )}>
+                                    <div>
+                                        <h2 className="text-base font-bold">{meta.shortLabel}</h2>
+                                        <div className="mt-1 flex flex-wrap gap-x-2 text-xs">
+                                            <span role="status" className={state.connected ? "text-emerald-700 dark:text-emerald-300" : "text-slate-600 dark:text-slate-400"}>{label}</span>
+                                            {active && <span className="font-semibold text-sky-700 dark:text-sky-300">사용 중</span>}
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                        {state.connected || (provider === "agy" && state.installed) ? (
                                             <DesktopModelPicker provider={provider} config={config} onSave={setConfig} />
-                                            {provider === "agy" && <p className="text-xs text-slate-500">연결 확인 시 시험 생성 1회</p>}
-                                            {state.message && (
-                                                <p role="status" className="rounded-xl bg-slate-50 px-3 py-2 text-[11.5px] font-medium leading-relaxed text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
-                                                    {state.message}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        <div className="mt-5 space-y-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
-                                            <Button
-                                                type="button"
-                                                variant={active ? "secondary" : "default"}
-                                                disabled={active}
-                                                onClick={() => void handleSelectProvider(provider)}
-                                                className="h-10 w-full rounded-xl text-xs font-bold"
-                                            >
-                                                {active ? "사용 중" : "이 계정 사용"}
+                                        ) : <Button type="button" size="sm" onClick={() => void handleLoginProvider(provider)}>
+                                            <LogIn aria-hidden="true" /> 연결
+                                        </Button>}
+                                        {!active && (state.connected || state.installed) && <Button type="button" size="sm" variant="outline"
+                                            onClick={() => void handleSelectProvider(provider)}>이 계정 사용</Button>}
+                                    </div>
+                                    <details className="border-t border-slate-200 pt-2 dark:border-slate-800">
+                                        <summary className="cursor-pointer text-xs font-medium text-slate-600 dark:text-slate-300">연결 관리</summary>
+                                        <div className="mt-2 flex flex-wrap gap-2">
+                                            {state.connected || provider === "agy" ? <Button type="button" variant="outline" size="sm"
+                                                onClick={() => void handleLoginProvider(provider)}>{state.connected ? "다시 연결" : "연결"}</Button> : null}
+                                            <Button type="button" variant="outline" size="sm" disabled={state.checking} onClick={() => void handleCheckProvider(provider)}>
+                                                {provider === "agy" ? "시험 생성" : "상태 확인"}
                                             </Button>
-                                            {meta.installUrl && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => void openDesktopExternal(meta.installUrl!)}
-                                                    className="inline-flex w-full items-center justify-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-sky-600 dark:text-slate-400"
-                                                >
-                                                    공식 CLI 설치 안내 <ExternalLink className="size-3" />
-                                                </button>
-                                            )}
+                                            {meta.installUrl && <Button type="button" variant="ghost" size="sm" onClick={() => void openDesktopExternal(meta.installUrl!)}>
+                                                설치 도움말 <ExternalLink aria-hidden="true" />
+                                            </Button>}
                                         </div>
-                                    </section>
-                                );
+                                        {provider === "agy" && <p className="mt-1 text-xs text-slate-500">확인 시 구독 사용량을 사용합니다.</p>}
+                                    </details>
+                                    {state.message && !state.connected && !state.checking && <p role="status" className="text-xs text-slate-600 dark:text-slate-300">{state.message}</p>}
+                                </section>;
                             })}
                         </div>
                     </TabsContent>
@@ -526,7 +411,7 @@ export function DesktopSettingsView() {
                                     <div>
                                         <h2 className="text-base font-bold text-slate-900 dark:text-white">내 PC 로컬 암호화 DB</h2>
                                         <p className="text-xs text-slate-600 dark:text-slate-300">
-                                            모든 학생 기록과 저장본은 외부 서버가 아니라 이 PC 내부에 AES-256-GCM + Windows DPAPI로 암호화해 보관합니다.
+                                            학생 기록은 이 PC에 암호화해 저장합니다.
                                         </p>
                                     </div>
                                 </div>
@@ -541,18 +426,6 @@ export function DesktopSettingsView() {
                             </div>
 
                             <dl className="mt-5 grid gap-3 sm:grid-cols-2">
-                                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-                                    <dt className="text-[11px] font-bold text-slate-500">로그인 계정</dt>
-                                    <dd className="mt-1 text-sm font-bold text-slate-900 dark:text-white">{dbStats?.email || "확인 중…"}</dd>
-                                </div>
-                                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-                                    <dt className="text-[11px] font-bold text-slate-500">암호화 방식</dt>
-                                    <dd className="mt-1 text-sm font-bold text-emerald-700 dark:text-emerald-300">{dbStats?.encryptionMode || "확인 중…"}</dd>
-                                </div>
-                                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 sm:col-span-2 dark:border-slate-800 dark:bg-slate-950/60">
-                                    <dt className="text-[11px] font-bold text-slate-500">저장 경로</dt>
-                                    <dd className="mt-1 break-all font-mono text-xs text-slate-700 dark:text-slate-300">{dbStats?.dbPath || "확인 중…"}</dd>
-                                </div>
                                 <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 sm:col-span-2 dark:border-slate-800 dark:bg-slate-950/60">
                                     <dt className="text-[11px] font-bold text-slate-500">보관 현황</dt>
                                     <dd className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
@@ -635,7 +508,7 @@ export function DesktopSettingsView() {
                         <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
                             <h2 className="text-base font-bold text-slate-900 dark:text-white">내장 나이스 자동 붙여넣기</h2>
                             <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                                크롬 확장 프로그램 설치나 계정 재연결 없이, 설치판 앱 안의 전용 나이스 창에서 내 PC 로컬 보안 DB 저장본을 바로 붙여넣습니다.
+                                학교에서 사용하는 업무포털 주소를 입력하세요.
                             </p>
 
                             <div className="mt-5 max-w-lg space-y-3">
@@ -651,7 +524,7 @@ export function DesktopSettingsView() {
                                     />
                                 </div>
                                 <Button type="button" onClick={() => void handleOpenNeis()} className="h-10 rounded-xl bg-teal-600 px-5 text-xs font-bold text-white hover:bg-teal-700">
-                                    <MonitorPlay className="mr-1.5 size-4" /> 내장 나이스 창 열기
+                                    <MonitorPlay className="mr-1.5 size-4" /> 저장하고 열기
                                 </Button>
                                 {neisNotice && (
                                     <p role="status" className="text-xs font-semibold text-teal-700 dark:text-teal-300">
@@ -660,29 +533,9 @@ export function DesktopSettingsView() {
                                 )}
                             </div>
 
-                            <ol className="mt-6 grid gap-3 sm:grid-cols-3">
-                                <li className="rounded-xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-                                    <p className="text-xs font-black text-sky-600">STEP 1</p>
-                                    <p className="mt-1 text-sm font-bold text-slate-900 dark:text-white">작업실에서 저장</p>
-                                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                                        행특·교과·창체 기록을 작성하고 [저장]을 누르면 내 PC 로컬 보안 DB에 암호화 보관됩니다.
-                                    </p>
-                                </li>
-                                <li className="rounded-xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-                                    <p className="text-xs font-black text-indigo-600">STEP 2</p>
-                                    <p className="mt-1 text-sm font-bold text-slate-900 dark:text-white">내장 나이스 창 열기</p>
-                                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                                        [나이스 입력]을 열고 업무포털에 직접 로그인하세요. 나이스를 선택하면 같은 창에서 업무 화면으로 이동합니다.
-                                    </p>
-                                </li>
-                                <li className="rounded-xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-                                    <p className="text-xs font-black text-teal-600">STEP 3</p>
-                                    <p className="mt-1 text-sm font-bold text-slate-900 dark:text-white">패널에서 자동 입력</p>
-                                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                                        우측 [붙여넣기]에서 저장본이나 파일을 고르세요. 첫 학생 칸을 선택하고 입력한 뒤 나이스에서 직접 저장하세요.
-                                    </p>
-                                </li>
-                            </ol>
+                            <p className="mt-4 text-xs text-slate-600 dark:text-slate-300">
+                                기록을 저장한 뒤 나이스에서 첫 학생 칸을 선택하세요. 붙여넣은 내용은 나이스에서 직접 저장합니다.
+                            </p>
                         </section>
                     </TabsContent>
                 </Tabs>

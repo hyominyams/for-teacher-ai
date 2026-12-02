@@ -77,7 +77,7 @@ const tableFitClasses: Record<WorkspaceTableFit, { scroll: string; head: string 
 };
 
 export function workspaceTableScrollClassName(expanded: boolean, fit: WorkspaceTableFit) {
-    return expanded ? "overflow-visible" : cn("overflow-x-auto", tableFitClasses[fit].scroll);
+    return expanded ? "overflow-visible" : cn("workspace-table-scroll overflow-x-auto", "workspace-table-" + fit, tableFitClasses[fit].scroll);
 }
 
 /**
@@ -90,7 +90,7 @@ const expandedStickyBottomClassName = "-bottom-4 sm:-bottom-5";
 export function workspaceStickyHeadClassName(expanded: boolean, fit: WorkspaceTableFit) {
     return cn(
         "relative z-20 border-b border-slate-200 bg-slate-50/95 backdrop-blur supports-[backdrop-filter]:bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/90",
-        expanded ? cn("sticky", expandedStickyTopClassName) : tableFitClasses[fit].head
+        expanded ? cn("sticky", expandedStickyTopClassName) : cn("workspace-table-head", "workspace-table-head-" + fit, tableFitClasses[fit].head)
     );
 }
 

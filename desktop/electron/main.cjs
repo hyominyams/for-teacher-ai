@@ -37,7 +37,6 @@ function toNeisRecords(category, data, scopeLabel = '') {
   return (data?.students || [])
     .map((student, index) => ({
       id: student.id || String(index + 1),
-      name: student.name || '',
       category,
       scopeLabel,
       text: student.aiResult || ''

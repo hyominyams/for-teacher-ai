@@ -103,7 +103,7 @@ function WorkLogs() {
             onDelete={() => { setDeleteIssue(null); setDeleteTarget(log); }} />
     );
     const dialogClass = "fixed inset-0 m-auto max-w-none overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/50 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
-    return <main className="min-h-screen bg-slate-50 px-4 pb-20 pt-28 md:px-10 dark:bg-slate-950"><div className="mx-auto max-w-7xl">
+    return <main className="app-page min-h-screen bg-slate-50 px-4 pb-20 pt-28 md:px-10 dark:bg-slate-950"><div className="mx-auto max-w-7xl">
         <header className="mb-7 flex flex-wrap items-end justify-between gap-5"><div><p className="mb-2 text-xs font-semibold text-blue-600 dark:text-blue-400">선생님의 작성 기록</p><h1 className="text-3xl font-bold tracking-tight">작업로그</h1><p className="mt-3 text-sm leading-6 text-slate-500">저장본을 다시 열어 수정하거나, 완성된 기록을 보관하세요.</p></div><Button onClick={() => router.push("/app")} className="h-11 gap-2 rounded-xl"><FilePlus2 className="size-4" />작성 화면으로</Button></header>
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900" aria-label="저장된 작업로그">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 md:px-6 dark:border-slate-700"><div className="flex gap-2" aria-label="저장 상태">{[{ id: "editable", label: "기록보기" }, { id: "archived", label: "보관함" }].map(tab => <button key={tab.id} aria-pressed={state === tab.id} onClick={() => { setState(tab.id); setPage(0); }} className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold ${state === tab.id ? "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200" : "text-slate-500"}`}>{tab.id === "archived" && <LockKeyhole className="size-4" />}{tab.label}</button>)}</div><span className="text-xs text-slate-500">{total}개 기록</span></div>
@@ -149,4 +149,4 @@ function WorkLogs() {
         </dialog>
     </main>;
 }
-export default function Page() { return <Suspense fallback={<main className="p-12 pt-32">작업로그를 불러오는 중입니다.</main>}><WorkLogs /></Suspense>; }
+export default function Page() { return <Suspense fallback={<main className="app-page p-12 pt-32">작업로그를 불러오는 중입니다.</main>}><WorkLogs /></Suspense>; }
