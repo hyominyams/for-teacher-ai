@@ -26,6 +26,7 @@ import { creditAIFetch } from "@/lib/credit-client";
 import { appendRecordText, type GenerationMode } from "@/lib/record-generation";
 import type { AchievementLevel, CriteriaLevels, ParsedSubjectPlanSubject, Student, SubjectAssessmentInfo, SubjectGlobalConfig } from "@/types";
 import { WorkLogSessionBar } from "@/components/workspace/WorkLogSessionBar";
+import { fetchDesktopConfig, isDesktopApp, openDesktopNeisWindow } from "@/lib/desktop-client";
 import { DesktopAiBar } from "@/components/desktop/DesktopAiBar";
 import type { SubjectCopyScope } from "@/components/workspace/WorkLogCopyDialog";
 import { SubjectSaveTargetDialog } from "@/components/workspace/SubjectSaveTargetDialog";
@@ -268,6 +269,8 @@ const formatCriteriaFromLevels = (levels: CriteriaLevels) => (
 function WorkspaceView({ category }: { category: WorkCategory }) {
     const router = useRouter();
     const params = useSearchParams();
+    const desktopMode = isDesktopApp();
+    const [openingNeis, setOpeningNeis] = useState(false);
     const requestedLogId = params.get("log");
     const requestedSubjectScope = params.get("subjectScope");
     const isSavedEditor = !!requestedLogId;
@@ -1855,6 +1858,18 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
             return true;
         } finally { setLogBusy(false); }
     };
+    const startNeisPaste = async () => {
+        if (openingNeis || (activeTabId !== "behavior" && activeTabId !== "subject" && activeTabId !== "creative")) return;
+        setOpeningNeis(true);
+        try {
+            const { config } = await fetchDesktopConfig();
+            const linked = draftSaveTarget && "id" in draftSaveTarget ? draftSaveTarget.id : undefined;
+            const logId = savedResult?.epoch === workEpoch.current ? savedResult.id : requestedLogId || linked;
+            await openDesktopNeisWindow(config.neisUrl, { category: activeTabId, logId });
+        } catch (error) {
+            setLogError(error instanceof Error ? error.message : "나이스 붙여넣기를 시작하지 못했습니다.");
+        } finally { setOpeningNeis(false); }
+    };
     const changeStudentCount = (count: number) => {
         if (count < studentCount && students.slice(count).some(student => student.aiResult || student.selectedKeywords.length || student.participatedEvents?.length || student.officerPeriod || (student.officerRole && student.officerRole !== "임원아님") || student.subjectData?.individualNote || student.subjectData?.assessments.some(a => a.level))) {
             if (!confirm(`${count + 1}번 이후 학생의 현재 입력이 삭제됩니다. 작업로그에 저장한 기록은 유지됩니다. 학생 수를 줄일까요?`)) return;
@@ -2079,7 +2094,17 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
                             />
                         ) : <PlaceholderWorkspace title={activeTab.title} onBack={() => changeCategory("behavior")} />}
                     </fieldset>
-                    <p className="mt-5 text-xs leading-6 text-slate-500">나이스에 가져갈 기록은 먼저 저장하세요. <a href="https://chromewebstore.google.com/detail/forteacher-ai-neis-upload/kccpnhgkaombpfajdjgonenibmglpcmp?hl=ko" target="_blank" rel="noreferrer" className="underline underline-offset-4">크롬 확장 프로그램 설치</a></p>
+                    {desktopMode ? (
+                        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-slate-900">
+                            <p className="text-sm text-slate-700 dark:text-slate-300">
+                                {activeTabId === "subject" ? "여러 과목을 작성·저장한 뒤, 나이스에서 과목을 바꿔가며 붙여넣으세요." : "기록을 작성·저장한 뒤, 나이스에서 학생별 내용을 확인하고 붙여넣으세요."}
+                            </p>
+                            <Button type="button" disabled={openingNeis || workspaceLocked || isSubjectPlanImporting}
+                                onClick={() => void startNeisPaste()}>{openingNeis ? "준비 중…" : "나이스에 붙여넣기"}</Button>
+                        </div>
+                    ) : (
+                        <p className="mt-5 text-xs leading-6 text-slate-500">나이스에 가져갈 기록은 먼저 저장하세요. <a href="https://chromewebstore.google.com/detail/forteacher-ai-neis-upload/kccpnhgkaombpfajdjgonenibmglpcmp?hl=ko" target="_blank" rel="noreferrer" className="underline underline-offset-4">크롬 확장 프로그램 설치</a></p>
+                    )}
                 </div>
             </main>
 

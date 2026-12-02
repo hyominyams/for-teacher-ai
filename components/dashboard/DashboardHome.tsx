@@ -13,7 +13,6 @@ import {
     isDesktopApp,
     openDesktopNeisWindow,
     type DesktopConfig,
-    type LocalAiProvider,
 } from "@/lib/desktop-client";
 
 const subscribeDesktopMode = () => () => {};
@@ -46,7 +45,6 @@ export default function DashboardHome() {
     if (!ready) return <main className={styles.loading} aria-label="로그인 확인 중"><Loader2 className="animate-spin" /><span>작업 공간을 준비하고 있어요.</span></main>;
 
     const activeProvider = desktopConfig?.provider ?? "web";
-    const activeModel = activeProvider !== "web" ? desktopConfig?.models[activeProvider as LocalAiProvider] || "" : "";
 
     return (
         <main className={styles.dashboard}>
@@ -71,7 +69,7 @@ export default function DashboardHome() {
                             </span>
                             <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 font-bold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
                                 <Sparkles className="size-3.5 shrink-0" />
-                                <span className="truncate" title={activeModel || undefined}>{desktopConfig ? `현재 AI: ${DESKTOP_PROVIDER_META[activeProvider].shortLabel}${activeModel ? ` (${activeModel})` : ""}` : "AI 설정 확인 중…"}</span>
+                                <span className="truncate">{desktopConfig ? `현재 AI: ${DESKTOP_PROVIDER_META[activeProvider].shortLabel}` : "AI 설정 확인 중…"}</span>
                             </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { withDefaultChoice, resolveSelection } from '../native/model-catalog.mjs';
 import net from 'node:net';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
@@ -40,7 +41,7 @@ const aiRouteHandlers = new Map(Object.entries({
 }));
 
 const REMOTE_APP_ORIGIN = (process.env.FORTEACHER_REMOTE_ORIGIN || 'https://for-teacher-ai.vercel.app').replace(/\/+$/, '');
-const DESKTOP_VERSION = process.env.FORTEACHER_DESKTOP_VERSION || '0.3.1';
+const DESKTOP_VERSION = process.env.FORTEACHER_DESKTOP_VERSION || '0.3.3';
 const MAX_BODY_BYTES = 22 * 1024 * 1024;
 
 function findFreePort() {
@@ -265,7 +266,19 @@ export function createDesktopGatewayServer({
 
         if (pathname === '/api/desktop/config' && req.method === 'POST') {
           const body = parseJsonBuffer(await readRawBody(req, 64 * 1024));
-          const config = writeDesktopConfig(body);
+          let patch = body;
+          if (body?.modelSelection) {
+            const {provider, model, effort} = body.modelSelection;
+            if (!LOCAL_PROVIDERS.includes(provider)) { sendJson(res, 400, {error:'계정을 선택하세요.'}); return; }
+            const choices = withDefaultChoice(await providers.listModels(provider));
+            if (!resolveSelection(choices, model, effort)) {
+              sendJson(res, 400, {error:'이 계정에서 지원하는 모델과 추론 강도를 다시 선택하세요.'}); return;
+            }
+            patch = { models: { [provider]: model }, efforts: { [provider]: effort } };
+          } else if (body?.efforts) {
+            sendJson(res, 400, {error:'모델 선택에서 추론 강도를 변경하세요.'}); return;
+          }
+          const config = writeDesktopConfig(patch);
           sendJson(res, 200, { ok: true, config });
           return;
         }
@@ -303,8 +316,9 @@ export function createDesktopGatewayServer({
             return;
           }
           try {
-            const models = await providers.listModels(provider);
-            sendJson(res, 200, { ok: true, provider, models });
+            const choices = withDefaultChoice(await providers.listModels(provider));
+            const models = choices.flatMap(choice => choice.variants ? Object.values(choice.variants) : [choice.id]).filter(Boolean);
+            sendJson(res, 200, { ok: true, provider, models, choices });
           } catch (error) {
             sendJson(res, 200, {
               ok: false,
@@ -422,6 +436,7 @@ export function createDesktopGatewayServer({
         if (typeof req.headers.authorization === 'string') headers.set('authorization', req.headers.authorization);
         headers.set('x-local-provider', requestedProvider);
         headers.set('x-local-model', requestedModel);
+        if (requestedModel === config.models[requestedProvider]) headers.set('x-local-effort', config.efforts[requestedProvider] || '');
 
         const webReq = new Request(`http://127.0.0.1${pathname}${search}`, {
           method: 'POST',

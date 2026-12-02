@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { DesktopModelPicker } from "./DesktopModelPicker";
 import Link from "next/link";
 import {
     DESKTOP_CONFIG_CHANGED_EVENT,
     DESKTOP_PROVIDER_META,
     fetchDesktopConfig,
-    fetchDesktopProviderModels,
     isDesktopApp,
     launchDesktopProviderLogin,
     saveDesktopConfig,
@@ -17,46 +17,23 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { workspaceControlClassName } from "@/components/workspace/WorkspaceControls";
 import { cn } from "@/lib/utils";
-import { Loader2, LogIn, RefreshCw, Settings2 } from "lucide-react";
+import { Loader2, LogIn, Settings2 } from "lucide-react";
 
 const PROVIDER_ORDER: DesktopAiProvider[] = ["web", "codex", "agy", "claude"];
 
 export function DesktopAiBar({ disabled }: { disabled?: boolean }) {
     const [mounted, setMounted] = useState(false);
     const [config, setConfig] = useState<DesktopConfig | null>(null);
-    const [models, setModels] = useState<string[]>([]);
-    const [loadingModels, setLoadingModels] = useState(false);
     const [statusNote, setStatusNote] = useState("");
-
-    const modelRequest = useRef(0);
-
-    const loadModels = useCallback(async (provider: DesktopAiProvider) => {
-        const request = ++modelRequest.current;
-        setModels([]);
-        if (provider === "web") {
-            setLoadingModels(false);
-            return;
-        }
-        setLoadingModels(true);
-        try {
-            const res = await fetchDesktopProviderModels(provider);
-            if (request === modelRequest.current) setModels(res.models);
-        } catch {
-            if (request === modelRequest.current) setModels([]);
-        } finally {
-            if (request === modelRequest.current) setLoadingModels(false);
-        }
-    }, []);
 
     const loadConfig = useCallback(async () => {
         try {
             const { config: next } = await fetchDesktopConfig();
             setConfig(next);
-            void loadModels(next.provider);
         } catch {
             /* Ignore if non-desktop server */
         }
-    }, [loadModels]);
+    }, []);
 
     useEffect(() => {
         setMounted(true);
@@ -66,46 +43,26 @@ export function DesktopAiBar({ disabled }: { disabled?: boolean }) {
             const detail = (event as CustomEvent<DesktopConfig>).detail;
             if (detail) {
                 setConfig(detail);
-                void loadModels(detail.provider);
             } else {
                 void loadConfig();
             }
         };
         window.addEventListener(DESKTOP_CONFIG_CHANGED_EVENT, onChanged);
         return () => window.removeEventListener(DESKTOP_CONFIG_CHANGED_EVENT, onChanged);
-    }, [loadConfig, loadModels]);
+    }, [loadConfig]);
 
     if (!mounted || !isDesktopApp() || !config) return null;
 
     const activeProvider = config.provider;
     const isLocal = activeProvider !== "web";
-    const selectedModel = isLocal ? config.models[activeProvider as LocalAiProvider] || "" : "";
-    const modelOptions = Array.from(new Set([...models, selectedModel].filter(Boolean)));
-
     const handleProviderChange = async (value: string) => {
         const nextProvider = value as DesktopAiProvider;
         setStatusNote("");
         try {
             const saved = await saveDesktopConfig({ provider: nextProvider });
             setConfig(saved);
-            void loadModels(nextProvider);
         } catch (error) {
             setStatusNote(error instanceof Error ? error.message : "AI 계정 변경 실패");
-        }
-    };
-
-    const handleModelChange = async (value: string) => {
-        if (!isLocal) return;
-        const nextModel = value === "__default__" ? "" : value;
-        setStatusNote("");
-        try {
-            const saved = await saveDesktopConfig({
-                provider: activeProvider,
-                models: { ...config.models, [activeProvider]: nextModel },
-            });
-            setConfig(saved);
-        } catch (error) {
-            setStatusNote(error instanceof Error ? error.message : "모델 저장 실패");
         }
     };
 
@@ -157,42 +114,7 @@ export function DesktopAiBar({ disabled }: { disabled?: boolean }) {
                 </Select>
             </div>
 
-            {isLocal && (
-                <div className="min-w-0 flex-[1_1_165px] space-y-2 sm:max-w-64">
-                    <div className="flex items-center justify-between gap-2">
-                        <label htmlFor="desktop-ai-model" className="block text-xs font-semibold leading-4 text-slate-800 dark:text-slate-200">
-                            {DESKTOP_PROVIDER_META[activeProvider].shortLabel} 모델
-                        </label>
-                        <button
-                            type="button"
-                            disabled={loadingModels || disabled}
-                            onClick={() => void loadModels(activeProvider)}
-                            className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-sky-600 hover:underline disabled:opacity-50 dark:text-sky-400"
-                            aria-label="모델 목록 새로고침"
-                            title="모델 목록 새로고침"
-                        >
-                            {loadingModels ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
-                        </button>
-                    </div>
-                    <Select value={selectedModel || "__default__"} onValueChange={(v) => void handleModelChange(v)} disabled={disabled}>
-                        <SelectTrigger
-                            id="desktop-ai-model"
-                            aria-label="생성 모델"
-                            className={cn(workspaceControlClassName, "w-full data-[size=default]:h-11 border-slate-200 px-3 dark:border-slate-700")}
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="__default__">계정 기본 모델</SelectItem>
-                            {modelOptions.map((modelId) => (
-                                <SelectItem key={modelId} value={modelId}>
-                                    {modelId}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-            )}
+            {isLocal && <DesktopModelPicker key={activeProvider} provider={activeProvider as LocalAiProvider} config={config} onSave={setConfig} disabled={disabled} />}
 
             {isLocal && (
                 <button

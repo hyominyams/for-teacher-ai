@@ -7,6 +7,7 @@ const path = require('node:path');
 const APP_VERSION = require('./package.json').version;
 const { createUpdater } = require('./updates.cjs');
 let updater;
+let sourceRevision = 0;
 const REMOTE_ORIGIN = 'https://for-teacher-ai.vercel.app';
 const createStorage = require('./neis-storage.cjs');
 const createPanelSession = require('./neis-panel-session.cjs');
@@ -191,6 +192,10 @@ function layoutNeis() {
   toolbarView.setBounds({ x: 0, y: 0, width, height: 80 });
   tab.view.setBounds({ x: 0, y: 80, width: width - panelWidth, height: Math.max(0, height - 80) });
   if (panelView) {
+    if (show && tab.sourceRevision !== sourceRevision) {
+      tab.sourceRevision = sourceRevision;
+      panelView.webContents.reload();
+    }
     panelView.setVisible(show);
     panelView.setBounds({ x: width - panelWidth, y: 80, width: Math.max(1, panelWidth), height: Math.max(0, height - 80) });
   }
@@ -215,6 +220,7 @@ function createPanel(tab) {
   const view = new WebContentsView({ webPreferences: {
     preload: path.join(__dirname, 'neis-panel-preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true
   } });
+  tab.sourceRevision = sourceRevision;
   tab.panel = panelView = view;
   neisWindow.contentView.addChildView(view);
   view.webContents.on('will-navigate', event => event.preventDefault());
@@ -391,8 +397,39 @@ function registerIpc() {
     await seedExtensionSession();
   });
 
-  ipcMain.handle('desktop:open-neis', (_event, url) => {
-    return openNeisWindow(url);
+  ipcMain.handle('desktop:open-neis', async (event, url, source) => {
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
+        !serverUrl || new URL(event.senderFrame.url).origin !== new URL(serverUrl).origin) throw Error('Untrusted workspace');
+    if (!source) return openNeisWindow(url);
+    try {
+      const owner = currentAuthSession?.user?.id;
+      if (!owner || !['behavior', 'creative', 'subject'].includes(source.category)) throw Error('작업실 계정과 저장 영역을 확인해 주세요.');
+      const selection = { neisUploadSource: 'web', neisUploadCategory: source.category };
+      const key = 'neisUploadLastWorkLog:' + JSON.stringify([REMOTE_ORIGIN, owner, source.category]);
+      if (source.logId) {
+        if (!/^[a-f0-9-]{36}$/i.test(source.logId)) throw Error('저장본을 다시 선택해 주세요.');
+        const { status, data } = await callLocalApi('/api/work-logs/' + source.logId);
+        if (status !== 200 || data?.id !== source.logId || data.category !== source.category || data.archived_at ||
+            currentAuthSession?.user?.id !== owner) throw Error('이 계정에서 사용할 수 있는 저장본을 다시 선택해 주세요.');
+        selection[key] = data.project?.id
+          ? { key: 'project:' + data.project.id, detailId: '', page: 0 }
+          : { key: data.id, detailId: data.id, page: 0 };
+      } else if (source.category === 'subject') {
+        const remembered = (await extensionStorage.get(key))[key];
+        if (remembered) selection[key] = { ...remembered, detailId: '' };
+      }
+      if (currentAuthSession?.user?.id !== owner) throw Error('계정이 변경되었습니다. 다시 시도해 주세요.');
+      await extensionStorage.set(selection);
+      sourceRevision++;
+      const result = openNeisWindow(url);
+      const tab = currentTab();
+      if (tab && eligibleFrames(tab.view.webContents).length) {
+        if (!tab.panel) createPanel(tab);
+        tab.panelOpen = true;
+        layoutNeis();
+      }
+      return result;
+    } catch (error) { return { ok: false, error: error.message }; }
   });
 
   ipcMain.handle('desktop:open-external', async (_event, url) => {

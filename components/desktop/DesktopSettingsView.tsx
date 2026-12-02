@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DesktopModelPicker } from "./DesktopModelPicker";
 import Link from "next/link";
 import { useAppSession } from "@/components/auth/use-app-session";
 import { supabase } from "@/lib/supabase";
@@ -8,7 +9,6 @@ import {
     checkDesktopProviderStatus,
     DESKTOP_PROVIDER_META,
     fetchDesktopConfig,
-    fetchDesktopProviderModels,
     launchDesktopProviderLogin,
     openDesktopExternal,
     openDesktopNeisWindow,
@@ -20,7 +20,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
@@ -48,9 +47,6 @@ interface ProviderRuntimeState {
     connected: boolean | null;
     installed: boolean;
     message: string;
-    models: string[];
-    loadingModels: boolean;
-    modelsError: string;
 }
 
 interface DbStats {
@@ -69,9 +65,6 @@ function emptyProviderState(installed = false): ProviderRuntimeState {
         connected: null,
         installed,
         message: "",
-        models: [],
-        loadingModels: false,
-        modelsError: "",
     };
 }
 
@@ -82,14 +75,12 @@ export function DesktopSettingsView() {
         models: { codex: "", agy: "", claude: "" },
         neisUrl: "https://neis.go.kr",
     });
-    const [version, setVersion] = useState("0.3.1");
+    const [version, setVersion] = useState("0.3.3");
     const [providerStates, setProviderStates] = useState<Record<LocalAiProvider, ProviderRuntimeState>>({
         codex: emptyProviderState(),
         agy: emptyProviderState(),
         claude: emptyProviderState(),
     });
-    const [customModels, setCustomModels] = useState<Record<LocalAiProvider, string>>({ codex: "", agy: "", claude: "" });
-    const [savingModel, setSavingModel] = useState(false);
     const [globalNotice, setGlobalNotice] = useState("");
     const [neisUrlInput, setNeisUrlInput] = useState("https://neis.go.kr");
     const [neisNotice, setNeisNotice] = useState("");
@@ -101,35 +92,6 @@ export function DesktopSettingsView() {
     const [backupPassphrase, setBackupPassphrase] = useState("");
     const [backupNotice, setBackupNotice] = useState("");
     const backupFileInputRef = useRef<HTMLInputElement | null>(null);
-
-    const loadModelsFor = useCallback(async (provider: LocalAiProvider) => {
-        setProviderStates((prev) => ({
-            ...prev,
-            [provider]: { ...prev[provider], loadingModels: true, modelsError: "" },
-        }));
-        try {
-            const res = await fetchDesktopProviderModels(provider);
-            setProviderStates((prev) => ({
-                ...prev,
-                [provider]: {
-                    ...prev[provider],
-                    loadingModels: false,
-                    models: res.models,
-                    modelsError: res.ok ? "" : (res.error || ""),
-                },
-            }));
-        } catch (error) {
-            setProviderStates((prev) => ({
-                ...prev,
-                [provider]: {
-                    ...prev[provider],
-                    loadingModels: false,
-                    models: [],
-                    modelsError: error instanceof Error ? error.message : "모델 목록 조회 실패",
-                },
-            }));
-        }
-    }, []);
 
     const handleCheckProvider = useCallback(async (provider: LocalAiProvider) => {
         setProviderStates((prev) => ({
@@ -148,9 +110,6 @@ export function DesktopSettingsView() {
                     message: res.message,
                 },
             }));
-            if (res.connected) {
-                void loadModelsFor(provider);
-            }
         } catch (error) {
             setProviderStates((prev) => ({
                 ...prev,
@@ -162,7 +121,7 @@ export function DesktopSettingsView() {
                 },
             }));
         }
-    }, [loadModelsFor]);
+    }, []);
 
     const loadAll = useCallback(async () => {
         try {
@@ -178,15 +137,10 @@ export function DesktopSettingsView() {
             // Only these providers have a status check without a test generation.
             void handleCheckProvider("codex");
             void handleCheckProvider("claude");
-            for (const p of LOCAL_PROVIDERS) {
-                if (installedCli[p] || p === "claude") {
-                    void loadModelsFor(p);
-                }
-            }
         } catch (error) {
             setGlobalNotice(error instanceof Error ? error.message : "설치판 설정을 불러오지 못했습니다.");
         }
-    }, [loadModelsFor, handleCheckProvider]);
+    }, [handleCheckProvider]);
 
     const getAuthHeaders = useCallback(async () => {
         const { data: { session } } = await supabase.auth.getSession();
@@ -230,30 +184,8 @@ export function DesktopSettingsView() {
             const next = await saveDesktopConfig({ provider });
             setConfig(next);
             setGlobalNotice(`${DESKTOP_PROVIDER_META[provider].label}로 전환했습니다. 다음 생성부터 바로 적용됩니다.`);
-            if (provider !== "web") {
-                void loadModelsFor(provider);
-            }
         } catch (error) {
             setGlobalNotice(error instanceof Error ? error.message : "AI 계정 전환에 실패했습니다.");
-        }
-    };
-
-    const handleSelectModel = async (provider: LocalAiProvider, value: string) => {
-        const nextModel = value === "__default__" ? "" : value.trim();
-        setSavingModel(true);
-        setGlobalNotice("");
-        try {
-            const next = await saveDesktopConfig({
-                provider: config.provider,
-                models: { ...config.models, [provider]: nextModel },
-            });
-            setConfig(next);
-            setCustomModels((prev) => ({ ...prev, [provider]: "" }));
-            setGlobalNotice(`${DESKTOP_PROVIDER_META[provider].shortLabel} 모델을 ${nextModel || "계정 기본 모델"}로 저장했습니다.`);
-        } catch (error) {
-            setGlobalNotice(error instanceof Error ? error.message : "모델 선택 저장에 실패했습니다.");
-        } finally {
-            setSavingModel(false);
         }
     };
 
@@ -396,14 +328,14 @@ export function DesktopSettingsView() {
                         </Link>
                         <div className="mt-2 flex flex-wrap items-center gap-2.5">
                             <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                                설치판 AI 계정 · 보안 설정
+                                설치판 설정
                             </h1>
                             <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-bold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
                                 Windows Desktop v{version}
                             </span>
                         </div>
                         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                            ChatGPT · Antigravity · Claude 본인 계정으로 로그인해 모델을 고르고 개별 사용량으로 학생 기록을 생성하세요.
+                            생성 계정과 이 PC의 저장 설정을 관리합니다.
                         </p>
                     </div>
                     <Button type="button" onClick={() => void handleOpenNeis()} className="h-10 rounded-xl bg-teal-600 px-4 text-xs font-bold text-white hover:bg-teal-700">
@@ -418,7 +350,7 @@ export function DesktopSettingsView() {
                     </div>
                 )}
 
-                <Tabs defaultValue="ai" className="space-y-6">
+                <Tabs defaultValue={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "neis" ? "neis" : "ai"} className="space-y-6">
                     <TabsList className="grid w-full max-w-md grid-cols-3 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
                         <TabsTrigger value="ai" className="rounded-xl text-xs font-bold">
                             <Sparkles className="mr-1.5 size-3.5" /> AI 계정 · 모델
@@ -458,7 +390,7 @@ export function DesktopSettingsView() {
                                         )}
                                     </div>
                                     <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                                        {DESKTOP_PROVIDER_META.web.description}
+                                        포티처AI 크레딧에서 차감합니다.
                                     </p>
                                 </div>
                                 <Button
@@ -479,9 +411,6 @@ export function DesktopSettingsView() {
                                 const meta = DESKTOP_PROVIDER_META[provider];
                                 const state = providerStates[provider];
                                 const active = config.provider === provider;
-                                const selectedModel = config.models[provider] || "";
-                                const modelChoices = Array.from(new Set([...state.models, selectedModel].filter(Boolean)));
-
                                 return (
                                     <section
                                         key={provider}
@@ -521,7 +450,7 @@ export function DesktopSettingsView() {
                                                     </span>
                                                 </div>
                                                 <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                                                    {meta.description}
+                                                    {meta.shortLabel} 구독 사용
                                                 </p>
                                             </div>
 
@@ -551,69 +480,8 @@ export function DesktopSettingsView() {
                                                 </Button>
                                             </div>
 
-                                            {/* Model Selector */}
-                                            <div className="space-y-1.5">
-                                                <div className="flex items-center justify-between">
-                                                    <Label htmlFor={`model-${provider}`} className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                                                        사용할 모델 선택
-                                                    </Label>
-                                                    <button
-                                                        type="button"
-                                                        disabled={state.loadingModels}
-                                                        onClick={() => void loadModelsFor(provider)}
-                                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 hover:underline disabled:opacity-50 dark:text-sky-400"
-                                                    >
-                                                        {state.loadingModels ? (
-                                                            <Loader2 className="size-3 animate-spin" />
-                                                        ) : (
-                                                            <RefreshCw className="size-3" />
-                                                        )}
-                                                        목록 불러오기
-                                                    </button>
-                                                </div>
-                                                <Select
-                                                    value={selectedModel || "__default__"}
-                                                    disabled={savingModel}
-                                                    onValueChange={(v) => void handleSelectModel(provider, v)}
-                                                >
-                                                    <SelectTrigger
-                                                        id={`model-${provider}`}
-                                                        className="h-10 w-full rounded-xl border-slate-200 text-xs font-semibold dark:border-slate-700"
-                                                    >
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="__default__">계정 기본 모델</SelectItem>
-                                                        {modelChoices.map((id) => (
-                                                            <SelectItem key={id} value={id}>
-                                                                {id}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                                <form onSubmit={(event) => {
-                                                    event.preventDefault();
-                                                    if (!savingModel && customModels[provider].trim()) void handleSelectModel(provider, customModels[provider]);
-                                                }} className="space-y-1.5 pt-2">
-                                                    <Label htmlFor={`custom-model-${provider}`} className="text-xs font-bold text-slate-700 dark:text-slate-200">모델 ID 직접 입력 (선택)</Label>
-                                                    <div className="flex min-w-0 gap-2">
-                                                        <Input id={`custom-model-${provider}`} value={customModels[provider]}
-                                                            onChange={(event) => setCustomModels((prev) => ({ ...prev, [provider]: event.target.value }))}
-                                                            placeholder="모델 ID 또는 별칭" autoComplete="off" autoCapitalize="none" spellCheck={false}
-                                                            aria-describedby={`model-hint-${provider}`} disabled={savingModel}
-                                                            className="h-10 min-w-0 rounded-xl text-xs" />
-                                                        <Button type="submit" variant="outline" disabled={savingModel || !customModels[provider].trim()} className="h-10 shrink-0 rounded-xl text-xs">적용</Button>
-                                                    </div>
-                                                    <p id={`model-hint-${provider}`} className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">목록이 없어도 직접 입력할 수 있습니다. 계정에서 사용 가능한 모델 ID를 입력하세요.</p>
-                                                </form>
-                                                {provider === "agy" && <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">연결 확인은 시험 생성을 실행하며 본인 구독 사용량을 사용합니다.</p>}
-                                                {state.modelsError && (
-                                                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                                        {state.modelsError}
-                                                    </p>
-                                                )}
-                                            </div>
-
+                                            <DesktopModelPicker provider={provider} config={config} onSave={setConfig} />
+                                            {provider === "agy" && <p className="text-xs text-slate-500">연결 확인 시 시험 생성 1회</p>}
                                             {state.message && (
                                                 <p role="status" className="rounded-xl bg-slate-50 px-3 py-2 text-[11.5px] font-medium leading-relaxed text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
                                                     {state.message}
@@ -629,7 +497,7 @@ export function DesktopSettingsView() {
                                                 onClick={() => void handleSelectProvider(provider)}
                                                 className="h-10 w-full rounded-xl text-xs font-bold"
                                             >
-                                                {active ? "이 계정으로 생성 중" : `${meta.shortLabel} 계정으로 생성하기`}
+                                                {active ? "사용 중" : "이 계정 사용"}
                                             </Button>
                                             {meta.installUrl && (
                                                 <button

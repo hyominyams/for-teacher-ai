@@ -3,17 +3,23 @@
 export type DesktopAiProvider = "web" | "codex" | "agy" | "claude";
 export type LocalAiProvider = Exclude<DesktopAiProvider, "web">;
 
+export interface DesktopModelChoice {
+    id: string; label: string; efforts: string[]; defaultEffort?: string; variants?: Record<string, string>; isDefault?: boolean;
+}
 export interface DesktopConfig {
     provider: DesktopAiProvider;
     models: Record<LocalAiProvider, string>;
+    efforts?: Record<LocalAiProvider, string>;
     neisUrl: string;
 }
+
+export type NeisSource = { category: "behavior" | "subject" | "creative"; logId?: string };
 
 export interface DesktopBridgeApi {
     isDesktop: true;
     version: string;
     platform: string;
-    openNeisWindow: (url?: string) => Promise<{ ok: boolean; error?: string }>;
+    openNeisWindow: (url?: string, source?: NeisSource) => Promise<{ ok: boolean; error?: string }>;
     openExternal: (url: string) => Promise<{ ok: boolean }>;
     syncAuthSession: (session: { access_token: string; user: { id: string; email?: string } } | null) => Promise<void>;
 }
@@ -89,12 +95,12 @@ export async function fetchDesktopConfig(): Promise<{
     if (!res.ok) throw new Error(data?.error || "설치판 설정을 불러오지 못했습니다.");
     return {
         config: data.config,
-        version: data.version || "0.3.1",
+        version: data.version || "0.3.3",
         installedCli: data.installedCli || { codex: false, agy: false, claude: false },
     };
 }
 
-export async function saveDesktopConfig(patch: Partial<DesktopConfig> & { model?: string }): Promise<DesktopConfig> {
+export async function saveDesktopConfig(patch: Partial<DesktopConfig> & { model?: string; modelSelection?: {provider: LocalAiProvider; model: string; effort: string} }): Promise<DesktopConfig> {
     const res = await fetch("/api/desktop/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -140,6 +146,7 @@ export async function checkDesktopProviderStatus(provider: LocalAiProvider): Pro
 export async function fetchDesktopProviderModels(provider: LocalAiProvider): Promise<{
     ok: boolean;
     models: string[];
+    choices: DesktopModelChoice[];
     error?: string;
 }> {
     const res = await fetch(`/api/desktop/ai/models?provider=${encodeURIComponent(provider)}`, {
@@ -150,13 +157,14 @@ export async function fetchDesktopProviderModels(provider: LocalAiProvider): Pro
     return {
         ok: Boolean(data.ok),
         models: Array.isArray(data.models) ? data.models : [],
+        choices: Array.isArray(data.choices) ? data.choices : [],
         error: data.error,
     };
 }
 
-export async function openDesktopNeisWindow(url?: string): Promise<void> {
+export async function openDesktopNeisWindow(url?: string, source?: NeisSource): Promise<void> {
     if (typeof window !== "undefined" && window.forTeacherDesktop?.openNeisWindow) {
-        const res = await window.forTeacherDesktop.openNeisWindow(url);
+        const res = await window.forTeacherDesktop.openNeisWindow(url, source);
         if (!res.ok) throw new Error(res.error || "나이스 창을 열지 못했습니다.");
         return;
     }

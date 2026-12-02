@@ -76,7 +76,7 @@ function errorResponse(error) {
 }
 
 async function handle(m) {
-  if (m.action === 'list-models') return { status: 200, models: await listModels(m.provider) };
+  if (m.action === 'list-models') return { status: 200, models: (await listModels(m.provider)).flatMap(item => item.variants ? Object.values(item.variants) : [item.id]).filter(Boolean) };
   if (m.action === 'account-status') return { status: 200, message: await checkAccount(m.provider, controller.signal) };
   if (m.action === 'login') {
     const shortcuts = new Map([

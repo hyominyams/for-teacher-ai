@@ -1,3 +1,4 @@
+import { agyChoices, subscriptionChoices, validEffort, validModelId } from './model-catalog.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -11,6 +12,10 @@ function resolveInstallAsset(filename) {
 
 function executable(name) {
   if (process.platform !== 'win32') return [name, []];
+  if (name === 'codex') {
+    const bundled = resolveInstallAsset(path.join('codex', 'bin', 'codex.exe'));
+    if (existsSync(bundled)) return [bundled, []];
+  }
   const dirs = [path.join(process.env.LOCALAPPDATA, 'agy', 'bin'), path.join(homedir(), '.local', 'bin'), path.join(process.env.APPDATA,'npm'), ...(process.env.PATH || '').split(';')];
   for (const dir of dirs.map(d => d.replace(/^"|"$/g, '')).filter(d => path.isAbsolute(d))) {
     const exe = path.join(dir, name + '.exe');
@@ -114,19 +119,17 @@ export async function checkAccount(provider, signal) {
 }
 
 export async function listModels(provider) {
-  const valid = id => typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(id);
-  if (provider === 'claude') return ['sonnet','opus','haiku'];
-  if (!['codex','agy'].includes(provider)) throw Error('지원하지 않는 계정입니다.');
+  if (!['codex', 'agy', 'claude'].includes(provider)) throw Error('지원하지 않는 계정입니다.');
   const [exe, prefix] = executable(provider);
-  const args = provider === 'codex' ? ['debug','models'] : ['models'];
-  const output = await new Promise((resolve,reject) => {
-    execFile(exe,[...prefix,...args],{timeout:20000,maxBuffer:8*1024*1024,windowsHide:true},(error,stdout) => error ? reject(error) : resolve(stdout)).stdin.end();
+  if (provider !== 'agy') return subscriptionChoices(provider, exe, prefix);
+  const output = await new Promise((resolve, reject) => {
+    execFile(exe,[...prefix,'models'],{timeout:20000,maxBuffer:8*1024*1024,windowsHide:true},(error,stdout) => error ? reject(error) : resolve(stdout)).stdin.end();
   });
-  if (provider === 'codex') return JSON.parse(output).models.filter(item => item.visibility === 'list').map(item => item.slug).filter(valid);
-  return output.split(/\r?\n/).filter(line => line.includes('\t')).map(line => line.split('\t')[0].trim()).filter(valid);
+  return agyChoices(output);
 }
 
-export async function generate(provider, params, signal, model = '') {
+export async function generate(provider, params, signal, model = '', effort = '') {
+  if ((model && !validModelId(model)) || (effort && !validEffort(effort))) throw Error('모델 및 추론 강도 선택을 확인하세요.');
   const schema = params.response_format?.json_schema?.schema;
   const prompt = ['도구 호출 없이 최종 답변만 출력하세요.', ...params.messages.map(m => m.role + '\n' + m.content),
     schema ? '다음 JSON 스키마에 맞는 JSON만 반환하세요.\n' + JSON.stringify(schema) : ''].join('\n\n');
@@ -138,16 +141,17 @@ export async function generate(provider, params, signal, model = '') {
     if (provider === 'claude') {
       exe = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
       env.FORTEACHER_MODEL = model;
+      env.FORTEACHER_EFFORT = effort;
       env.FORTEACHER_LOGIN_SCRIPT = resolveInstallAsset('login.cmd');
       const dialog = await readFile(resolveInstallAsset('manual.ps1'), 'utf8');
       args = ['-NoProfile', '-STA', '-EncodedCommand', Buffer.from(dialog.replace(/^\uFEFF/,''),'utf16le').toString('base64')];
     } else if (provider === 'codex') {
       const [bin, prefix] = executable('codex');
       exe = bin;
-      args = [...prefix, 'exec',...(model ? ['--model',model] : []),'--ignore-user-config','--disable','shell_tool','--disable','apps','--disable','plugins','-c','forced_login_method="chatgpt"','--sandbox','read-only','--ephemeral','--skip-git-repo-check','-'];
+      args = [...prefix, 'exec',...(model ? ['--model',model] : []),...(effort ? ['-c', 'model_reasoning_effort=' + JSON.stringify(effort)] : []),'--ignore-user-config','--disable','shell_tool','--disable','apps','--disable','plugins','-c','forced_login_method="chatgpt"','--sandbox','read-only','--ephemeral','--skip-git-repo-check','-'];
     } else if (provider === 'agy') {
       [exe] = executable('agy');
-      args = ['-p=',...(model ? ['--model',model] : []),'--input-format','stream-json','--output-format','stream-json','--disable-slash-commands','--sandbox','--settings',JSON.stringify({permissions:{deny:['read_file(*)','write_file(*)','command(*)','mcp(*)','read_url(*)','execute_url(*)']}})];
+      args = ['-p=',...(model ? ['--model',model] : []),...(effort ? ['--effort',effort] : []),'--input-format','stream-json','--output-format','stream-json','--disable-slash-commands','--sandbox','--settings',JSON.stringify({permissions:{deny:['read_file(*)','write_file(*)','command(*)','mcp(*)','read_url(*)','execute_url(*)']}})];
       input = JSON.stringify({event:'user',message:{content:prompt}}) + '\n';
     } else throw Error('AI 선택을 확인해주세요.');
     const output = await new Promise((resolve, reject) => {

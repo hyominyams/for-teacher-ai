@@ -5,7 +5,7 @@ import neisUrls from '../electron/neis-urls.cjs';
 
 export const VALID_PROVIDERS = ['web', 'codex', 'agy', 'claude'];
 export const LOCAL_PROVIDERS = ['codex', 'agy', 'claude'];
-const MODEL_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/;
+import { validModelId, validEffort } from '../native/model-catalog.mjs';
 
 export function getConfigDir() {
   if (process.env.FORTEACHER_CONFIG_DIR) return path.resolve(process.env.FORTEACHER_CONFIG_DIR);
@@ -27,6 +27,7 @@ export function defaultConfig() {
       agy: '',
       claude: ''
     },
+    efforts: { codex: '', agy: '', claude: '' },
     neisUrl: 'https://neis.go.kr'
   };
 }
@@ -40,8 +41,11 @@ export function normalizeConfig(raw) {
   if (raw.models && typeof raw.models === 'object') {
     for (const p of LOCAL_PROVIDERS) {
       const val = typeof raw.models[p] === 'string' ? raw.models[p].trim() : '';
-      base.models[p] = val && MODEL_ID_RE.test(val) ? val : '';
+      base.models[p] = val && validModelId(val) ? val : '';
     }
+  }
+  for (const p of LOCAL_PROVIDERS) {
+    if (validEffort(raw.efforts?.[p])) base.efforts[p] = raw.efforts[p];
   }
   if (neisUrls.isPortalUrl(raw.neisUrl)) base.neisUrl = new URL(raw.neisUrl).href;
   return base;
@@ -62,6 +66,7 @@ export function writeDesktopConfig(patch) {
   const merged = {
     ...current,
     ...(patch && typeof patch === 'object' ? patch : {}),
+    efforts: { ...current.efforts, ...patch?.efforts },
     models: {
       ...current.models,
       ...(patch?.models && typeof patch.models === 'object' ? patch.models : {})
@@ -69,6 +74,9 @@ export function writeDesktopConfig(patch) {
   };
   if (typeof patch?.model === 'string' && LOCAL_PROVIDERS.includes(merged.provider)) {
     merged.models[merged.provider] = patch.model.trim();
+  }
+  for (const p of LOCAL_PROVIDERS) {
+    if (merged.models[p] !== current.models[p] && !Object.hasOwn(patch?.efforts || {}, p)) merged.efforts[p] = '';
   }
   const normalized = normalizeConfig(merged);
   const dir = getConfigDir();

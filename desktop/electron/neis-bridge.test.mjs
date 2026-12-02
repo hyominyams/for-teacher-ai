@@ -211,3 +211,35 @@ test('build staging copies the entire extension byte-for-byte except the one HTM
     compare();
   } finally { fs.rmSync(dir, { recursive: true, force: true }); if (!fs.readdirSync(tempRoot).length) fs.rmdirSync(tempRoot); }
 });
+
+test('workspace paste opens the saved project without preselecting a subject and scopes the handoff to its owner', async () => {
+  const handlers = new Map();
+  const electron = {
+    app: { setAppUserModelId() {}, requestSingleInstanceLock: () => false, quit() {}, getPath: () => '/unused' },
+    ipcMain: { handle: (name, fn) => handlers.set(name, fn), on() {} }
+  };
+  const sender = { mainFrame: { url: 'http://127.0.0.1:3999/app/workspace/subject' } };
+  const log = { id: '00000000-0000-4000-8000-000000000001', category: 'subject', project: { id: 'project-one' } };
+  const store = createStorage();
+  const ctx = vm.createContext({
+    require: name => name === 'electron' ? electron : name === './neis-storage.cjs' ? () => store : require(name),
+    __dirname: path.dirname(new URL(import.meta.url).pathname), process, URL, log, sender
+  });
+  vm.runInContext(read('main.cjs') + `
+    mainWindow = { webContents: sender }; serverUrl = 'http://127.0.0.1:3999';
+    currentAuthSession = {user:{id:'teacher'}, access_token:'test'};
+    callLocalApi = async () => ({status:200,data:log});
+    openNeisWindow = () => ({ok:true});
+    registerIpc();`, ctx);
+  const open = handlers.get('desktop:open-neis');
+  const event = { sender, senderFrame: sender.mainFrame };
+  const key = 'neisUploadLastWorkLog:' + JSON.stringify([origin, 'teacher', 'subject']);
+  assert.equal((await open(event, undefined, { category: 'subject', logId: log.id })).ok, true);
+  const stored = (await store.get(key))[key];
+  assert.equal(stored.key, 'project:project-one');
+  assert.equal(stored.detailId, '');
+  assert.equal((await store.get('neisUploadCategory')).neisUploadCategory, 'subject');
+  log.archived_at = '2026-01-01';
+  assert.equal((await open(event, undefined, { category: 'subject', logId: log.id })).ok, false);
+  await assert.rejects(open({ sender: {}, senderFrame: {} }, undefined, { category: 'subject' }), /Untrusted/);
+});

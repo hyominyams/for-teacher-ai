@@ -18,7 +18,6 @@ import {
     isDesktopApp,
     openDesktopNeisWindow,
     type DesktopConfig,
-    type LocalAiProvider,
 } from "@/lib/desktop-client"
 
 export function NavbarMain() {
@@ -120,7 +119,7 @@ export function NavbarMain() {
     const desktopProviderLabel = desktopConfig
         ? desktopConfig.provider === "web"
             ? DESKTOP_PROVIDER_META.web.shortLabel
-            : `${DESKTOP_PROVIDER_META[desktopConfig.provider].shortLabel}${desktopConfig.models[desktopConfig.provider as LocalAiProvider] ? ` · ${desktopConfig.models[desktopConfig.provider as LocalAiProvider]}` : ""}`
+            : DESKTOP_PROVIDER_META[desktopConfig.provider].shortLabel
         : null
 
     return (

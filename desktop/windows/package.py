@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tarfile
 import urllib.request
 import zipfile
 
@@ -12,6 +13,10 @@ from PIL import Image
 ELECTRON_VERSION = "45.6.0"
 ELECTRON_URL = f"https://github.com/electron/electron/releases/download/v{ELECTRON_VERSION}/electron-v{ELECTRON_VERSION}-win32-x64.zip"
 ELECTRON_SHA256 = "db3d574a51ccedc5b113002b364a9f5d89def2764dc42f9c3bbcf4fb49759ce9"
+
+CODEX_VERSION = "0.165.0"
+CODEX_URL = f"https://registry.npmjs.org/@openai/codex/-/codex-{CODEX_VERSION}-win32-x64.tgz"
+CODEX_SHA256 = "53ebec84d5a380bbb654a796e695576a4dbd2c228ec9bc02982f2013f261969d"
 
 NODE_URL = "https://nodejs.org/dist/v24.23.0/win-x64/node.exe"
 NODE_SHA256 = "1a86b01b32f129527aaf4226c334a8f75a0d318fd021c9f05112f3b8bac08c25"
@@ -64,6 +69,21 @@ with zipfile.ZipFile(electron_zip) as archive:
 
 shutil.copy2(node_cache, stage / "node.exe")
 shutil.copy2(node_license_cache, stage / "Node-LICENSE.txt")
+
+# Keep the official package layout so the CLI can find its Windows helpers.
+codex_package = cache / f"codex-{CODEX_VERSION}-win32-x64.tgz"
+ensure_cached(CODEX_URL, codex_package, CODEX_SHA256)
+codex_dir = stage / "codex"
+vendor_prefix = "package/vendor/x86_64-pc-windows-msvc/"
+with tarfile.open(codex_package, "r:gz") as archive:
+    for member in archive:
+        if member.isfile() and member.name.startswith(vendor_prefix):
+            target = codex_dir / member.name.removeprefix(vendor_prefix)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with archive.extractfile(member) as src, target.open("wb") as dest:
+                shutil.copyfileobj(src, dest)
+for name in ("LICENSE", "NOTICE"):
+    shutil.copy2(root / "desktop/windows/codex-licenses" / name, codex_dir / name)
 
 # Generate multi-resolution Windows icon
 Image.open("extension/icons/icon128.png").save(

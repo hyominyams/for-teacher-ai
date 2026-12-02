@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Chrome, Download, FileText, Link2, Loader2, MousePointer2 } from "lucide-react";
 import { useAppSession } from "@/components/auth/use-app-session";
 import styles from "@/components/dashboard/extension.module.css";
@@ -14,6 +15,7 @@ const steps = [
 
 export default function ExtensionPage() {
     const { ready } = useAppSession();
+    if (process.env.NEXT_PUBLIC_FORTEACHER_DESKTOP === "1") redirect("/app/desktop-settings?tab=neis");
     if (!ready) return <main className={styles.loading} aria-label="로그인 확인 중"><Loader2 className="animate-spin" /></main>;
     return (
         <main className={styles.page}>

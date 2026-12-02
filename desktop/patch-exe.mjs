@@ -27,19 +27,19 @@ ResEdit.Resource.IconGroupEntry.replaceIconsForResource(
 // Update Windows Version Info metadata
 const viList = ResEdit.Resource.VersionInfo.fromEntries(res.entries);
 const vi = viList[0] || ResEdit.Resource.VersionInfo.createEmpty();
-vi.setFileVersion(0, 3, 1, 0, 1033);
-vi.setProductVersion(0, 3, 1, 0, 1033);
+vi.setFileVersion(0, 3, 3, 0, 1033);
+vi.setProductVersion(0, 3, 3, 0, 1033);
 vi.setStringValues(
   { lang: 1033, codepage: 1200 },
   {
     CompanyName: 'ForTeacher AI',
     FileDescription: '포티처AI Windows 데스크톱',
-    FileVersion: '0.3.1.0',
+    FileVersion: '0.3.3.0',
     InternalName: 'ForTeacherAI',
     LegalCopyright: 'Copyright (C) ForTeacher AI',
     OriginalFilename: 'ForTeacherAI.exe',
     ProductName: '포티처AI',
-    ProductVersion: '0.3.1'
+    ProductVersion: '0.3.3'
   }
 );
 vi.outputToResourceEntries(res.entries);

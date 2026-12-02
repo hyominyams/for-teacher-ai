@@ -182,7 +182,7 @@ beforeEach(() => {
       calls.push(['status', provider]);
       return { loggedIn: true, account: `${provider}@example.test` };
     },
-    listModels: async provider => { calls.push(['models', provider]); return [{ id: `${provider}-model`, name: 'Test model' }]; }
+    listModels: async provider => { calls.push(['models', provider]); return [{ id: `${provider}-model`, label: 'Test model', efforts: ['low', 'high'] }]; }
   };
 });
 
@@ -261,7 +261,7 @@ describe('desktop config persistence and validation', () => {
       assert.equal(saved.data.config.provider, provider);
       assert.equal(saved.data.config.models[provider], `${provider}-selected`);
     }
-    const expected = { provider: 'claude', models: { codex: 'codex-selected', agy: 'agy-selected', claude: 'claude-selected' }, neisUrl: 'https://neis.go.kr/' };
+    const expected = { ...defaultConfig(), provider: 'claude', models: { codex: 'codex-selected', agy: 'agy-selected', claude: 'claude-selected' }, neisUrl: 'https://neis.go.kr/' };
     assert.deepEqual(JSON.parse(readFileSync(getConfigPath(), 'utf8')), expected);
     assert.deepEqual((await request(await gateway(), '/api/desktop/config')).data.config, expected);
     const patched = writeDesktopConfig({ provider: 'web', model: 'ignored', models: { agy: 'agy-new' } });
@@ -305,9 +305,20 @@ describe('mocked AI account endpoints', () => {
       assert.deepEqual(status.data, { ok: true, provider, loggedIn: true, account: `${provider}@example.test` });
       const models = await request(url, `/api/desktop/ai/models?provider=${provider}`);
       assert.equal(models.status, 200);
-      assert.deepEqual(models.data, { ok: true, provider, models: [{ id: `${provider}-model`, name: 'Test model' }] });
+      assert.deepEqual(models.data.models, [`${provider}-model`]);
+      assert.deepEqual(models.data.choices[1], { id: `${provider}-model`, label: 'Test model', efforts: ['low','high'] });
     }
     assert.deepEqual(calls, providers.flatMap(p => [['login', p], ['status', p], ['models', p]]));
+  });
+
+  it('saves an advertised model and effort together, rejects unavailable options and clears stale effort on legacy model change', async () => {
+    const url = await gateway();
+    const save = (model,effort) => request(url, '/api/desktop/config', {method:'POST',body:{modelSelection:{provider:'codex',model,effort}}});
+    assert.equal((await save('codex-model','high')).status,200);
+    assert.equal((await save('codex-model','ultra')).status,400);
+    assert.equal((await save('unlisted-model','low')).status,400);
+    assert.equal(readDesktopConfig().efforts.codex,'high');
+    assert.equal(writeDesktopConfig({models:{codex:'legacy-new'}}).efforts.codex,'');
   });
 
   it('rejects missing, web, and unknown providers without invoking a provider', async () => {

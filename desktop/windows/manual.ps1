@@ -38,7 +38,7 @@ $open.Add_Click({
   try {
     [Windows.Forms.Clipboard]::SetText($request.Text)
     $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) '포티처AI\포티처AI Claude Code.lnk'
-    if ($env:FORTEACHER_MODEL) {
+    if ($env:FORTEACHER_MODEL -or $env:FORTEACHER_EFFORT) {
       Start-Process -FilePath $env:ComSpec -ArgumentList '/d /k ""%FORTEACHER_LOGIN_SCRIPT%" claude"' -ErrorAction Stop
     } else {
       Start-Process -FilePath $shortcut -ErrorAction Stop
