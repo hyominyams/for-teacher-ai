@@ -67,14 +67,14 @@ export function NavbarLanding() {
 
                 <nav className="hidden lg:flex shrink-0 items-center gap-6 xl:gap-12">
                     {navItems.map((item) => (
-                        <Link
+                        <a
                             key={item.href}
                             href={item.href}
                             className="text-[13px] font-bold tracking-[0.05em] uppercase transition-all relative group text-muted-foreground/60 hover:text-foreground"
                         >
                             {item.name}
                             <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full" />
-                        </Link>
+                        </a>
                     ))}
                 </nav>
 
@@ -118,14 +118,14 @@ export function NavbarLanding() {
             >
                 <div className="flex flex-col gap-8">
                     {navItems.map((item) => (
-                        <Link
+                        <a
                             key={item.href}
                             href={item.href}
                             className="text-2xl font-black tracking-tighter text-muted-foreground"
                             onClick={() => setIsMobileMenuOpen(false)}
                         >
                             {item.name}
-                        </Link>
+                        </a>
                     ))}
                     <div className="h-px bg-white/5 w-full" />
                     <div className="h-px bg-white/5 w-full" />

@@ -46,6 +46,25 @@ const ScrollExpandMediaContent = ({
     const sectionRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
+        let frame = 0;
+        const followAnchor = () => {
+            const target = document.getElementById(window.location.hash.slice(1));
+            if (!target) return;
+            setScrollProgress(1);
+            setShowContent(true);
+            setMediaFullyExpanded(true);
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
+        };
+        followAnchor();
+        window.addEventListener('hashchange', followAnchor);
+        return () => {
+            cancelAnimationFrame(frame);
+            window.removeEventListener('hashchange', followAnchor);
+        };
+    }, []);
+
+    useEffect(() => {
         const handleWheel = (e: WheelEvent) => {
             if (mediaFullyExpanded && e.deltaY < 0 && window.scrollY <= 5) {
                 setMediaFullyExpanded(false);
@@ -107,7 +126,7 @@ const ScrollExpandMediaContent = ({
         };
 
         const handleScroll = (): void => {
-            if (!mediaFullyExpanded) {
+            if (!mediaFullyExpanded && !document.getElementById(window.location.hash.slice(1))) {
                 window.scrollTo(0, 0);
             }
         };
@@ -168,14 +187,14 @@ const ScrollExpandMediaContent = ({
     return (
         <div
             ref={sectionRef}
-            className='transition-colors duration-700 ease-in-out bg-background'
+            className='relative isolate transition-colors duration-700 ease-in-out bg-background'
         >
             <section className='relative flex flex-col items-center justify-start min-h-[100dvh] overflow-x-hidden'>
                 <div className='relative w-full flex flex-col items-center min-h-[100dvh]'>
 
                     {/* Background Layer (Atmospheric fade) */}
                     <motion.div
-                        className='fixed inset-0 z-0 h-screen w-full'
+                        className='pointer-events-none fixed inset-0 z-0 h-screen w-full'
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 - scrollProgress * 0.9 }}
                         transition={{ duration: 0.8, ease: "easeOut" }}
