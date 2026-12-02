@@ -140,8 +140,8 @@ export const BehaviorWorkspace = ({
             <WorkspaceCardHeader
                 icon={<UserCheck />}
                 accent="sky"
-                title="관찰 키워드와 학생 기록"
-                description="학생별 키워드를 선택하고 같은 행에서 문장을 검토하세요."
+                title="학생별 기록"
+                description="키워드를 기반으로 생활기록부 작성을 시작하세요."
                 actions={<>
                     {polishAction}
                     <Button variant="outline" onClick={handleAutoGenerateKeywords} className={workspaceToolButtonClassName}>

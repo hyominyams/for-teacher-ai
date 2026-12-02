@@ -138,15 +138,20 @@ export default function LoginPage() {
     };
 
     return (
-        <main className="mx-auto grid min-h-screen max-w-7xl items-center gap-12 px-6 py-8 lg:grid-cols-[1.1fr_1fr] lg:px-12">
-            <aside className="relative hidden h-[min(82vh,800px)] overflow-hidden rounded-[32px] bg-sky-50 lg:block">
-                <Image src="/dashboard/record-studio.webp" alt="" fill sizes="50vw" className="object-cover object-[65%_center]" priority />
-                <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-white via-white/95 to-transparent p-10 pt-24 text-slate-900">
-                    <p className="font-black tracking-tight">FOR TEACHER <i className="text-sky-600">AI</i></p>
-                    <p className="mt-3 text-3xl font-bold tracking-tight">선생님의 기록 작성실</p>
-                </div>
-            </aside>
-            <div className="mx-auto w-full max-w-md">
+        <main className="min-h-screen relative flex items-center justify-center p-6 overflow-hidden">
+            {/* Dynamic Atmospheric Background */}
+            <div className="absolute inset-0 -z-10">
+                <Image
+                    src="/korean_teacher_at_computer_v2_1769013704052.png"
+                    alt="Background"
+                    fill
+                    className="object-cover blur-[100px] opacity-30 scale-125 saturate-150"
+                    priority
+                />
+                <div className="absolute inset-0 bg-background/90" />
+            </div>
+
+            <div className="w-full max-w-md animate-in fade-in slide-in-from-bottom-8 duration-700 ease-out">
                 {/* Back to Home */}
                 <Link
                     href="/"
@@ -159,10 +164,13 @@ export default function LoginPage() {
                 <Card>
                     <CardHeader className="space-y-3">
                         <div className="flex flex-col gap-2">
+                            <h3 className="text-[10px] text-primary font-black tracking-[0.3em] uppercase">
+                                Welcome Back
+                            </h3>
                             <CardTitle className="text-3xl">로그인</CardTitle>
                         </div>
                         <CardDescription>
-                            로그인하면 작성 중인 기록과 저장본을 열 수 있습니다.
+                            For Teacher AI와 함께 교육의 가치를 더해보세요.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -191,7 +199,7 @@ export default function LoginPage() {
                                     variant="outline"
                                     size="lg"
                                     className="w-full h-12 rounded-xl font-bold border-border bg-white/80 hover:bg-white transition-all shadow-sm gap-3"
-                                    id="demo" onClick={() => handleDemoLogin(false)}
+                                    onClick={() => handleDemoLogin(false)}
                                     disabled={isLoading}
                                 >
                                     {isLoading ? (
@@ -244,8 +252,8 @@ export default function LoginPage() {
                                 <div className="space-y-2">
                                     <div className="flex justify-between items-center">
                                         <Label htmlFor="password">비밀번호</Label>
-                                        <Link href="/resource/contact" className="text-xs text-primary font-bold hover:underline">
-                                            로그인 문의
+                                        <Link href="#" className="text-xs text-primary font-bold hover:underline">
+                                            비밀번호 분실
                                         </Link>
                                     </div>
                                     <Input
@@ -285,7 +293,7 @@ export default function LoginPage() {
                 </Card>
 
                 <p className="mt-8 text-center text-xs text-muted-foreground px-8 leading-relaxed">
-                    로그인함으로써 귀하는 For Teacher AI의 <Link href="/privacy" className="underline hover:text-foreground">개인정보처리방침</Link>에 동의하게 됩니다.
+                    로그인함으로써 귀하는 For Teacher AI의 <Link href="#" className="underline hover:text-foreground">이용약관</Link> 및 <Link href="/privacy" className="underline hover:text-foreground">개인정보처리방침</Link>에 동의하게 됩니다.
                 </p>
             </div>
         </main>

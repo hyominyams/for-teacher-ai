@@ -481,10 +481,10 @@ function getCategoryLabel() {
 }
 function renderAccount() {
   const email = session?.user?.email || "";
-  accountBadge.textContent = session ? "연결 완료" : "미연결";
-  accountBadge.classList.toggle("connected", Boolean(session));
-  accountState.textContent = email || (session ? "웹앱 계정이 연결되었습니다." : "웹앱 계정을 연결하면 작업로그를 불러올 수 있습니다.");
-  connectWebApp.textContent = session ? "계정 다시 연결" : "웹앱 계정 연결";
+  accountBadge.textContent = email ? "계정" : "계정 연결";
+  accountBadge.classList.toggle("connected", Boolean(email));
+  accountState.textContent = email;
+  connectWebApp.textContent = email ? "계정 다시 연결" : "웹앱 계정 연결";
   logoutWebApp.disabled = !session;
 }
 function renderSource() {
@@ -492,8 +492,8 @@ function renderSource() {
   webSourcePanel.classList.toggle("hidden", activeSource !== "web");
   csvSourcePanel.classList.toggle("hidden", activeSource !== "csv");
   const config = ForTeacherImport.categories[category.value];
-  downloadTemplate.textContent = `${config.label} 예시 CSV 다운로드`;
-  fileHelp.textContent = `번호·이름·${config.headers[0]} 열을 유지해 주세요. 이름은 비워도 됩니다.`;
+  downloadTemplate.setAttribute("title", `${config.label} 예시 CSV 다운로드`);
+  fileHelp.textContent = `번호·이름(선택)·${config.headers[0]} 열 · 엑셀은 첫 시트`;
 }
 
 void init();
@@ -502,14 +502,12 @@ function renderRecords() {
   recordCount.textContent = `${records.length}명`;
   const label = activeSource === "csv" ? getFileBucket()?.label : "";
   const prefix = `${ForTeacherImport.categories[category.value].label} · `;
-  recordSummary.textContent = (label?.startsWith(prefix) ? label.slice(prefix.length) : label)
-    || (records.length ? "붙여넣을 학생 데이터를 확인하세요." : "");
+  recordSummary.textContent = label?.startsWith(prefix) ? label.slice(prefix.length) : label || "";
+  recordPanel.classList.toggle("hidden", !records.length);
   openOverlay.disabled = records.length === 0;
 
   if (!records.length) {
-    recordTable.innerHTML = `<div class="empty-records">${loadedProject && !selectedSubjectId && subjectLogs.length
-      ? "교과 탭을 선택하면 학생별 결과가 표시됩니다."
-      : "아직 불러온 데이터가 없습니다."}</div>`;
+    recordTable.innerHTML = "";
     return;
   }
 
@@ -717,7 +715,7 @@ async function runUploaderInPage(action, payload) {
           right: 24px;
           bottom: 24px;
           z-index: 2147483647;
-          width: min(360px, calc(100vw - 36px));
+          width: min(340px, calc(100vw - 36px));
           color: #111827;
           font-family: "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
           letter-spacing: 0;

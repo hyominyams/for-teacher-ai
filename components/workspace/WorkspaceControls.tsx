@@ -136,7 +136,6 @@ export function WorkspaceActionBar({ selectedCount, onClearSelection, expanded, 
                     </Button>
                 )}
             </div>
-            <div data-desktop-generation-model="" className="empty:hidden" />
             {/* 휴대폰 폭에서는 세 버튼을 한 줄(3열)로 줄여 고정 바가 화면을 덜 가리게 한다. */}
             <div className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2 max-sm:[&>button]:min-w-0 max-sm:[&>button]:gap-1 max-sm:[&>button]:px-1.5 max-sm:[&>button]:text-xs max-sm:[&>button>svg:first-child]:hidden">{children}</div>
         </div>

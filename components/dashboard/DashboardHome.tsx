@@ -1,54 +1,76 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Archive, ArrowRight, ArrowUpRight, BookOpen, Clock3, NotebookPen, PlugZap, Shapes } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Chrome, FileText, History, Loader2, Sparkles, UserRoundCheck } from "lucide-react";
 import { useAppSession } from "@/components/auth/use-app-session";
-import { supabase } from "@/lib/supabase";
+import styles from "@/components/dashboard/dashboard.module.css";
 
-const areas = [
-    { id: "behavior", title: "행동특성 및 종합의견", detail: "관찰 키워드와 개별 메모", icon: NotebookPen, color: "text-sky-700" },
-    { id: "subject", title: "교과 학기말 종합의견", detail: "평가 기준과 학생별 성취 수준", icon: BookOpen, color: "text-indigo-700" },
-    { id: "creative", title: "창의적 체험활동", detail: "참여 행사와 임원 활동", icon: Shapes, color: "text-amber-700" },
-];
-type Draft = {category:string; scope_key:string; scope_label:string; updated_at:string; save_target:{title?:string}|null};
+function CardArrow() {
+    return <span className={styles.cardArrow} aria-hidden="true"><ArrowUpRight size={20} /></span>;
+}
 
 export default function DashboardHome() {
-    const { ready, userId } = useAppSession();
-    const [recent, setRecent] = useState<{owner:string; draft:Draft|null; failed:boolean}>();
-    useEffect(() => {
-        if (!userId) return;
-        let active = true;
-        void supabase.from("work_logs").select("category,scope_key,scope_label,updated_at,save_target")
-            .eq("user_id",userId).in("category",areas.map(area=>area.id)).order("updated_at",{ascending:false}).limit(1)
-            .then(({data,error}) => { if (active) setRecent({owner:userId,draft:data?.[0] ?? null,failed:!!error}); });
-        return () => { active = false; };
-    }, [userId]);
-    if (!ready) return <main className="p-10 pt-32" role="status">작업 공간을 여는 중입니다.</main>;
-    const state = recent?.owner === userId ? recent : undefined;
-    const draft = state?.draft;
-    const area = areas.find(item => item.id === draft?.category);
-    const href = draft && area ? '/app/workspace/'+area.id+(area.id==='subject' ? '?subjectScope='+encodeURIComponent(draft.scope_key) : '') : '#areas';
-    return <main className="min-h-screen bg-[#f6f8fa] px-4 pt-28 pb-14 dark:bg-background sm:px-8">
-        <div className="mx-auto max-w-6xl">
-            <header className="mb-6 flex items-center justify-between gap-3"><h1 className="text-3xl font-bold tracking-tight">대시보드</h1><Link className="text-sm text-muted-foreground underline underline-offset-4" href="/resource/guide">사용 가이드</Link></header>
-            <section className="relative isolate overflow-hidden rounded-3xl bg-[#e7f1f3] p-7 text-slate-900 sm:p-10">
-                <Image src="/dashboard/record-studio.webp" alt="" fill sizes="80vw" className="-z-10 object-cover object-right"/>
-                <div className="absolute inset-0 -z-10 bg-linear-to-r from-[#ecf5f6] via-[#ecf5f6]/95 to-transparent"/>
-                <p className="flex items-center gap-2 text-sm font-semibold"><Clock3 size={16}/>{draft ? "최근 작성 중인 기록" : "기록 작성실"}</p>
-                <h2 className="my-4 max-w-lg break-words text-3xl font-bold tracking-tight">{draft ? draft.save_target?.title || draft.scope_label || area?.title : "오늘의 기록을 시작하세요"}</h2>
-                <p className="text-sm">{draft ? area?.title+" · "+new Date(draft.updated_at).toLocaleDateString("ko-KR")+" 수정" : state?.failed ? "최근 초안을 불러오지 못했습니다. 작성할 영역을 직접 선택하세요." : "관찰, 평가, 활동 중 작성할 영역을 선택하세요."}</p>
-                <Link href={href} className="mt-6 inline-flex items-center gap-3 rounded-xl bg-[#214b5c] px-5 py-3 text-sm font-bold text-white">{draft ? "이어서 작성" : "작성실 선택"}<ArrowRight size={16}/></Link>
-            </section>
-            <h2 id="areas" className="mt-8 mb-3 scroll-mt-24 text-lg font-bold">영역별 작성실</h2>
-            <div className="grid gap-3 md:grid-cols-3">{areas.map(({id,title,detail,icon:Icon,color})=>
-                <Link key={id} href={'/app/workspace/'+id} className="group relative isolate overflow-hidden rounded-2xl border bg-card p-5 transition-shadow hover:shadow-md">
-                    <Icon className={color} size={22}/><Image src={'/dashboard/'+id+'.webp'} alt="" width={130} height={92} className="absolute top-0 right-0 -z-10 h-24 w-32 object-cover opacity-65 [mask-image:radial-gradient(ellipse,#000_25%,transparent_74%)]"/>
-                    <h3 className="mt-12 flex items-center justify-between gap-1 font-bold">{title}<ArrowUpRight size={16}/></h3><p className="mt-1 text-sm text-muted-foreground">{detail}</p>
-                </Link>)}</div>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">{[{href:"/app/logs",title:"기록 보관함",desc:"저장한 기록 열람·편집·내보내기",icon:Archive},{href:"/app/extension",title:"나이스 연계",desc:"완성한 기록을 나이스 입력칸으로",icon:PlugZap}].map(({href,title,desc,icon:Icon})=><Link key={href} href={href} className="flex items-center gap-4 rounded-2xl border bg-card p-5"><Icon className="text-muted-foreground"/><div><strong>{title}</strong><p className="text-sm text-muted-foreground">{desc}</p></div></Link>)}</div>
-            <nav className="mt-6 flex gap-5 text-sm text-muted-foreground"><Link href="/app/workspace/docs">문서 작성 · 준비 중</Link><Link href="/resource/faq">자주 묻는 질문</Link></nav>
-        </div>
-    </main>;
+    const { ready, name } = useAppSession();
+    if (!ready) return <main className={styles.loading} aria-label="로그인 확인 중"><Loader2 className="animate-spin" /><span>작업 공간을 준비하고 있어요.</span></main>;
+
+    return (
+        <main className={styles.dashboard}>
+            <div className={styles.container}>
+                <header className={styles.intro}>
+                    <div>
+                        <p className={styles.eyebrow}><span /> TEACHER’S WORKSPACE</p>
+                        <h1>{name ? `${name} 선생님,` : "선생님,"}<br className={styles.mobileBreak} /> 오늘은 어떤 기록을 남길까요?</h1>
+                        <p className={styles.introDescription}>형식을 다듬느라 본질을 놓치지 않도록</p>
+                    </div>
+                    <Link href="/resource/guide" className={styles.guideLink}><BookOpen size={16} /> 사용 가이드 <ArrowUpRight size={15} /></Link>
+                </header>
+
+                <section className={styles.grid} aria-label="작업 영역 선택">
+                    <Link href="/app/workspace/behavior" className={`${styles.card} ${styles.behavior}`}>
+                        <div className={styles.cardTop}><span className={styles.category}><UserRoundCheck size={15} /> 행특</span><CardArrow /></div>
+                        <div className={styles.cardCopy}>
+                            <p className={styles.kicker}>작은 관찰이, 한 학생의 이야기로.</p>
+                            <h2>행동특성 및<br />종합의견<span className={styles.titleDot}>.</span></h2>
+                            <p className={styles.description}>학생을 가장 잘 아는 선생님의 키워드로<br />한 명 한 명의 특별함을 기록하세요.</p>
+                        </div>
+                        <div className={styles.behaviorArt}><Image src="/dashboard/behavior.webp" alt="학생의 성장을 상징하는 파란 노트와 종이 잎사귀" fill sizes="(max-width: 700px) 95vw, 480px" priority /></div>
+                        <div className={styles.cardBottom}><span>키워드로 기록 시작하기</span><ArrowRight size={18} /></div>
+                    </Link>
+
+                    <Link href="/app/workspace/subject" className={`${styles.card} ${styles.subject}`}>
+                        <div className={styles.cardTop}><span className={styles.category}><BookOpen size={15} /> 교과</span><CardArrow /></div>
+                        <div className={styles.cardCopy}><h2>학기말<br />종합의견<span className={styles.titleDot}>.</span></h2><p className={styles.description}>배움의 과정과 성취를<br />교과별 맞춤 문장으로.</p></div>
+                        <div className={styles.subjectArt}><Image src="/dashboard/subject.webp" alt="교과별 배움을 표현한 인디고 색상의 책" fill sizes="(max-width: 700px) 80vw, 330px" /></div>
+                        <div className={styles.smallBottom}>교과 기록하기 <ArrowRight size={17} /></div>
+                    </Link>
+
+                    <Link href="/app/workspace/creative" className={`${styles.card} ${styles.creative}`}>
+                        <div className={styles.cardTop}><span className={styles.category}><Sparkles size={15} /> 창체</span><CardArrow /></div>
+                        <div className={styles.cardCopy}><h2>창의적<br />체험활동<span className={styles.titleDot}>.</span></h2><p className={styles.description}>함께한 경험 속에서<br />학생의 가능성을 발견하세요.</p></div>
+                        <div className={styles.creativeArt}><Image src="/dashboard/creative.webp" alt="다양한 체험활동을 상징하는 앰버 색상의 종이 별과 아치" fill sizes="(max-width: 700px) 80vw, 280px" /></div>
+                        <div className={styles.smallBottom}>활동 기록하기 <ArrowRight size={17} /></div>
+                    </Link>
+
+                    <Link href="/app/logs" className={`${styles.card} ${styles.logs}`}>
+                        <div className={styles.cardTop}><span className={styles.utilityIcon}><History size={22} /></span><CardArrow /></div>
+                        <div className={styles.cardCopy}><p className={styles.utilityKicker}>이어서, 차근차근</p><h2>작업로그</h2><p className={styles.description}>저장한 기록을 확인하고<br />필요한 문장을 내보내세요.</p></div>
+                        <div className={styles.smallBottom}>저장한 기록 보기 <ArrowRight size={17} /></div>
+                    </Link>
+
+                    <Link href="/app/extension" className={`${styles.card} ${styles.extension}`}>
+                        <div className={styles.cardTop}><span className={styles.extensionLabel}><Chrome size={17} /> CHROME EXTENSION</span><CardArrow /></div>
+                        <div className={styles.cardCopy}><h2>완성한 기록,<br />나이스까지 한 번에.</h2><p className={styles.description}>반복되는 붙여넣기는 확장 프로그램에 맡기세요.</p></div>
+                        <span className={styles.extensionGraphic} aria-hidden="true"><FileText /><ArrowRight /><span>N</span></span>
+                        <div className={styles.smallBottom}>확장 프로그램 설치 안내 <ArrowDownToLine size={17} /></div>
+                    </Link>
+                </section>
+
+                <div className={styles.resources}>
+                    <p><span className={styles.resourceMark} aria-hidden="true">✳</span> 기록에 쓰던 시간을, 학생 곁의 시간으로.</p>
+                    <nav aria-label="더 많은 도구"><Link href="/app/workspace/docs"><FileText size={15} /> 문서 작성 <span className={styles.soon}>준비 중</span></Link><span className={styles.separator} /><Link href="/resource/faq">자주 묻는 질문 <ArrowUpRight size={14} /></Link></nav>
+                </div>
+            </div>
+        </main>
+    );
 }
