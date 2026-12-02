@@ -46,6 +46,7 @@ export function NavbarLanding() {
         { name: "비전", href: "/#vision" },
         { name: "서비스", href: "/#services" },
         { name: "핵심 기능", href: "/#features" },
+        { name: "PC 다운로드", href: "/#desktop-download" },
     ]
 
     return (

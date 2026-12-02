@@ -1,9 +1,10 @@
 import Link from "next/link";
 import Image from "next/image";
-import { LogIn, ArrowRight } from "lucide-react";
+import { LogIn, ArrowRight, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DESKTOP_DOWNLOAD_PATH } from "@/lib/desktop-download";
 
-export function LandingCTA() {
+export function LandingCTA({ downloadUrl = DESKTOP_DOWNLOAD_PATH }: { downloadUrl?: string } = {}) {
     return (
         <section className="relative py-40 flex flex-col items-center text-center space-y-12 overflow-hidden w-full">
             {/* Background Image Area - Full Wide with Blur */}
@@ -34,7 +35,7 @@ export function LandingCTA() {
                     </p>
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-4 pt-4">
+                <div className="flex w-full flex-col flex-wrap justify-center gap-4 pt-4 sm:flex-row">
                     <Button asChild variant="outline" size="lg" className="h-16 rounded-[1.25rem] px-10 text-base font-bold bg-white/80 hover:bg-white transition-all gap-3 border-border shadow-sm">
                         <Link href="/login" className="flex items-center gap-3">
                             로그인 <LogIn className="size-4 opacity-70" />
@@ -45,7 +46,15 @@ export function LandingCTA() {
                             무료로 시작하기 <ArrowRight className="size-4" />
                         </Link>
                     </Button>
+                    <Button asChild size="lg" className="h-16 whitespace-normal rounded-[1.25rem] px-6 text-base font-bold bg-sky-600 text-white hover:bg-sky-700 dark:bg-sky-300 dark:text-slate-950 dark:hover:bg-sky-200 transition-colors gap-3 shadow-lg shadow-sky-500/10">
+                        <a href={downloadUrl} download>
+                            <Download className="size-5 shrink-0" aria-hidden="true" /> Windows PC 설치판 다운로드
+                        </a>
+                    </Button>
                 </div>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                    PC 설치판 · Windows 10/11 64비트 · 내 PC 로컬 암호화 DB
+                </p>
             </div>
         </section>
     );
