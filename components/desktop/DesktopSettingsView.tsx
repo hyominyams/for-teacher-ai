@@ -74,7 +74,7 @@ export function DesktopSettingsView() {
         models: { codex: "", agy: "", claude: "" },
         neisUrl: "https://neis.go.kr",
     });
-    const [version, setVersion] = useState("0.3.5");
+    const [version, setVersion] = useState("0.3.6");
     const [providerStates, setProviderStates] = useState<Record<LocalAiProvider, ProviderRuntimeState>>({
         codex: emptyProviderState(),
         agy: emptyProviderState(),

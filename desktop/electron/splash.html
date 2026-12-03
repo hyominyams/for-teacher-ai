@@ -1,80 +1,48 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>포티처AI 시작 중…</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'">
+  <title>포티처AI 시작</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      height: 100vh;
-      display: grid;
-      place-items: center;
-      background: linear-gradient(155deg, #f0f9ff 0%, #ffffff 55%, #eef2ff 100%);
-      color: #0f172a;
-      font-family: "Malgun Gothic", "Pretendard", system-ui, -apple-system, sans-serif;
-      user-select: none;
-    }
-    .card {
-      width: min(420px, calc(100vw - 40px));
-      padding: 36px 32px;
-      border-radius: 24px;
-      background: rgba(255, 255, 255, 0.96);
-      border: 1px solid #e0f2fe;
-      box-shadow: 0 22px 54px rgba(14, 116, 144, 0.12);
-      text-align: center;
-    }
-    .brand {
-      font-size: 24px;
-      font-weight: 900;
-      letter-spacing: -0.04em;
-    }
-    .brand i {
-      color: #0284c7;
-      font-style: italic;
-    }
-    .badge {
-      display: inline-block;
-      margin-top: 8px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: #e0f2fe;
-      color: #0369a1;
-      font-size: 11px;
-      font-weight: 800;
-    }
-    .spinner {
-      width: 34px;
-      height: 34px;
-      margin: 24px auto 16px;
-      border: 3px solid #bae6fd;
-      border-top-color: #0284c7;
-      border-radius: 999px;
-      animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-    h1 {
-      font-size: 15px;
-      font-weight: 800;
-      color: #0f172a;
-    }
-    p {
-      margin-top: 6px;
-      font-size: 12.5px;
-      line-height: 1.5;
-      color: #475569;
-    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #edf4fa; color: #152e49; font: 15px/1.55 "Malgun Gothic", "Pretendard", system-ui, sans-serif; }
+    main { width: min(100%, 500px); padding: 30px; background: white; border: 1px solid #d0e2f1; border-radius: 16px; box-shadow: 0 12px 35px #1d426614; }
+    .brand { font-size: 16px; font-weight: 900; letter-spacing: -.035em; }
+    .brand i { color: #0074ac; }
+    h1 { margin: 22px 0 6px; font-size: 23px; line-height: 1.35; letter-spacing: -.03em; }
+    p { margin: 0; color: #43617c; }
+    .progress { margin: 22px 0 6px; height: 5px; background: #e2edf7; border-radius: 10px; overflow: hidden; }
+    .progress span { display: block; width: 38%; height: 100%; background: #187dbb; border-radius: 10px; animation: loading 1.6s ease-in-out infinite alternate; }
+    @keyframes loading { to { transform: translateX(165%); } }
+    @media (prefers-reduced-motion: reduce) { .progress span { animation: none; } }
+    .status { display: flex; justify-content: space-between; gap: 12px; padding-top: 5px; color: #365979; font-size: 13px; }
+    #elapsed { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    #actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+    button { border: 1px solid #caddeb; border-radius: 8px; padding: 8px 12px; font: inherit; font-size: 14px; font-weight: 650; color: #174670; background: white; cursor: pointer; }
+    #retry { color: white; border-color: #106797; background: #106797; }
+    button:focus-visible { outline: 2px solid #1989c0; outline-offset: 2px; }
+    button:disabled { opacity: .55; cursor: default; }
+    #log-note { margin-top: 8px; font-size: 13px; }
+    [hidden] { display: none !important; }
   </style>
+  <script defer src="splash.js"></script>
 </head>
 <body>
-  <div class="card">
+  <main>
     <div class="brand">FOR TEACHER <i>AI</i></div>
-    <span class="badge">Windows Desktop</span>
-    <div class="spinner" aria-hidden="true"></div>
-    <h1>로컬 보안 작업실을 준비하고 있습니다</h1>
-    <p>내 PC 암호화 DB와 AI 엔진을 안전하게 불러오는 중입니다.</p>
-  </div>
+    <h1 id="heading" role="status">작업실을 준비하고 있어요</h1>
+    <p id="description">설치 후 처음 실행할 때는 시간이 더 걸릴 수 있습니다.</p>
+    <div id="loading">
+      <div class="progress" role="progressbar" aria-label="작업실 시작 중"><span></span></div>
+      <div class="status"><span id="phase" role="status">앱 준비 중</span><span id="elapsed">0초</span></div>
+    </div>
+    <div id="actions" hidden>
+      <button id="retry" type="button">다시 시도</button>
+      <button id="log" type="button">시작 로그 보기</button>
+    </div>
+    <p id="log-note" role="status" hidden>시작 로그를 열지 못했습니다.</p>
+  </main>
 </body>
 </html>

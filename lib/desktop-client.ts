@@ -95,7 +95,7 @@ export async function fetchDesktopConfig(): Promise<{
     if (!res.ok) throw new Error(data?.error || "설치판 설정을 불러오지 못했습니다.");
     return {
         config: data.config,
-        version: data.version || "0.3.5",
+        version: data.version || "0.3.6",
         installedCli: data.installedCli || { codex: false, agy: false, claude: false },
     };
 }

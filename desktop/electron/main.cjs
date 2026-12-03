@@ -3,6 +3,7 @@ const { spawn, execFile } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const APP_VERSION = require('./package.json').version;
 const { createUpdater } = require('./updates.cjs');
@@ -19,6 +20,16 @@ let mainWindow = null;
 let neisWindow = null;
 let serverChild = null;
 let serverUrl = '';
+let startupInFlight = false;
+let startupState = { phase: 'preparing', startedAt: Date.now() };
+const splashFile = path.join(__dirname, 'splash.html');
+
+function setStartupState(phase, extra) {
+  startupState = { phase, startedAt: startupState.startedAt, ...extra };
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.getURL() === pathToFileURL(splashFile).href) {
+    mainWindow.webContents.send('desktop:startup-state', startupState);
+  }
+}
 const desktopToken = crypto.randomBytes(32).toString('hex');
 let currentAuthSession = null;
 
@@ -52,14 +63,18 @@ function toNeisRecords(category, data, scopeLabel = '') {
     });
 }
 
-function killServerProcess() {
-  if (!serverChild || serverChild.killed) return;
-  const pid = serverChild.pid;
+async function killServerProcess() {
+  const child = serverChild;
   serverChild = null;
-  if (process.platform === 'win32' && pid) {
-    execFile(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/pid', String(pid), '/T', '/F'], { windowsHide: true }, () => {});
+  if (!child?.pid || child.exitCode != null || child.signalCode != null) return;
+  if (process.platform === 'win32') {
+    await new Promise(resolve => execFile(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'),
+      ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, timeout: 5000 }, error => {
+        if (error && child.exitCode == null && child.signalCode == null) child.kill();
+        resolve();
+      }));
   } else {
-    try { process.kill(pid, 'SIGTERM'); } catch { /* Ignore. */ }
+    child.kill('SIGTERM');
   }
 }
 
@@ -101,7 +116,7 @@ function startLocalServer() {
         settled = true;
         reject(new Error(`로컬 서버 시작 시간이 초과되었습니다.\n${stderrTail}`));
       }
-    }, 35000);
+    }, 140000);
 
     child.stdout.on('data', (chunk) => {
       stdoutBuffer += chunk.toString('utf8');
@@ -111,6 +126,9 @@ function startLocalServer() {
         if (!line.trim()) continue;
         try {
           const msg = JSON.parse(line);
+          if (msg.event === 'startup' && !settled && ['workspace', 'connecting'].includes(msg.phase)) {
+            setStartupState(msg.phase);
+          }
           if (msg.event === 'ready' && msg.url && !settled) {
             settled = true;
             clearTimeout(timer);
@@ -132,11 +150,11 @@ function startLocalServer() {
       }
     });
 
-    child.on('exit', (code) => {
+    child.on('exit', (code, signal) => {
       if (!settled) {
         settled = true;
         clearTimeout(timer);
-        reject(new Error(`로컬 서버가 종료되었습니다 (코드 ${code}).\n${stderrTail}`));
+        reject(new Error(`로컬 서버가 종료되었습니다 (코드 ${code ?? signal}).\n${stderrTail}`));
       }
     });
   });
@@ -437,6 +455,21 @@ function registerIpc() {
     return { ok: false };
   });
 
+  const isSplash = event => event.sender === mainWindow?.webContents &&
+    event.senderFrame === event.sender.mainFrame && event.senderFrame.url === pathToFileURL(splashFile).href;
+  ipcMain.handle('desktop:startup:get', event => {
+    if (!isSplash(event)) throw Error('Untrusted startup sender');
+    return startupState;
+  });
+  ipcMain.handle('desktop:startup:retry', event => {
+    if (!isSplash(event) || startupState.phase !== 'error') return;
+    void launchWorkspace(mainWindow);
+  });
+  ipcMain.handle('desktop:startup:log', async event => {
+    if (!isSplash(event) || startupState.phase !== 'error' || !startupState.hasLog) return false;
+    return !(await shell.openPath(path.join(app.getPath('userData'), 'startup.log')));
+  });
+
   registerExtensionIpc();
 }
 
@@ -601,10 +634,18 @@ async function createMainWindow() {
     mainWindow = null;
   });
 
-  await mainWindow.loadFile(path.join(__dirname, 'splash.html'));
+  await mainWindow.loadFile(splashFile);
+  await launchWorkspace(mainWindow);
+}
 
+async function launchWorkspace(win) {
+  if (startupInFlight || !win || win.isDestroyed()) return;
+  startupInFlight = true;
+  serverUrl = '';
+  setStartupState('preparing', { startedAt: Date.now() });
   try {
     serverUrl = await startLocalServer();
+    if (win.isDestroyed()) return;
     const serverOrigin = new URL(serverUrl).origin;
     session.defaultSession.webRequest.onBeforeSendHeaders(
       { urls: [`${serverOrigin}/*`] },
@@ -613,13 +654,25 @@ async function createMainWindow() {
         callback({ requestHeaders: details.requestHeaders });
       }
     );
-    await mainWindow.loadURL(`${serverUrl}/app`);
+    setStartupState('opening');
+    await win.loadURL(`${serverUrl}/app`);
   } catch (error) {
-    dialog.showErrorBox(
-      '포티처AI 시작 오류',
-      `로컬 보안 작업실을 시작하지 못했습니다.\n\n${error instanceof Error ? error.message : String(error)}`
-    );
-    app.quit();
+    await killServerProcess();
+    serverUrl = '';
+    if (win.isDestroyed()) return;
+    let hasLog = false;
+    try {
+      const userData = app.getPath('userData');
+      fs.mkdirSync(userData, { recursive: true });
+      fs.writeFileSync(path.join(userData, 'startup.log'),
+        `${new Date().toISOString()}  포티처AI v${APP_VERSION}  ${process.platform}/${process.arch}\n${error.message}\n`);
+      hasLog = true;
+    } catch { /* Retry remains available if the file cannot be written. */ }
+
+    if (win.webContents.getURL() !== pathToFileURL(splashFile).href) await win.loadFile(splashFile);
+    setStartupState('error', { hasLog });
+  } finally {
+    startupInFlight = false;
   }
 }
 
@@ -643,19 +696,21 @@ if (!gotLock) {
     }
     buildAppMenu();
     registerIpc();
-    await createMainWindow();
+    const workspace = createMainWindow();
     if (updater) {
-      setTimeout(() => void updater.check(), 20000).unref();
+      // Update availability does not depend on the local workspace starting successfully.
+      void updater.check();
       setInterval(() => void updater.check(), 12 * 60 * 60 * 1000).unref();
     }
+    await workspace;
   });
 
   app.on('before-quit', () => {
-    killServerProcess();
+    void killServerProcess();
   });
 
   app.on('window-all-closed', () => {
-    killServerProcess();
+    void killServerProcess();
     app.quit();
   });
 }

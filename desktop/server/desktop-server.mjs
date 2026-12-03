@@ -4,6 +4,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
+import { waitForNextStartup } from './startup.mjs';
 import {
   checkAccountDetail,
   isCliInstalled,
@@ -41,7 +42,7 @@ const aiRouteHandlers = new Map(Object.entries({
 }));
 
 const REMOTE_APP_ORIGIN = (process.env.FORTEACHER_REMOTE_ORIGIN || 'https://for-teacher-ai.vercel.app').replace(/\/+$/, '');
-const DESKTOP_VERSION = process.env.FORTEACHER_DESKTOP_VERSION || '0.3.5';
+const DESKTOP_VERSION = process.env.FORTEACHER_DESKTOP_VERSION || '0.3.6';
 const MAX_BODY_BYTES = 22 * 1024 * 1024;
 
 function findFreePort() {
@@ -180,18 +181,6 @@ function proxyToNext(req, res, nextOrigin) {
     }
   });
   req.pipe(proxyReq);
-}
-
-async function waitForHttpReady(url, timeoutMs = 25000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const response = await fetch(url, { method: 'HEAD' });
-      if (response.status < 500) return;
-    } catch { /* Retry until ready. */ }
-    await new Promise(resolve => setTimeout(resolve, 200));
-  }
-  throw new Error(`로컬 Next.js 서버가 ${timeoutMs}ms 안에 시작되지 않았습니다.`);
 }
 
 export function createDesktopGatewayServer({
@@ -500,6 +489,7 @@ async function main() {
   process.on('SIGINT', () => { cleanup(); process.exit(0); });
 
   if (!nextOrigin) {
+    process.stdout.write(JSON.stringify({ event: 'startup', phase: 'workspace' }) + '\n');
     const nextServerPath = path.join(installDir, 'app', 'server.js');
     if (!existsSync(nextServerPath)) {
       throw new Error(`내장 웹앱 서버를 찾을 수 없습니다: ${nextServerPath}`);
@@ -518,6 +508,7 @@ async function main() {
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true
     });
+    nextChild.stdout?.on('data', chunk => process.stderr.write(`[next] ${chunk}`));
     nextChild.stderr?.on('data', (chunk) => {
       process.stderr.write(`[next] ${chunk}`);
     });
@@ -526,9 +517,10 @@ async function main() {
         process.stderr.write(`[next] exited unexpectedly with code ${code}\n`);
       }
     });
-    await waitForHttpReady(`${nextOrigin}/login`, 30000);
+    await waitForNextStartup(nextChild, `${nextOrigin}/login`);
   }
 
+  process.stdout.write(JSON.stringify({ event: 'startup', phase: 'connecting' }) + '\n');
   const desiredPort = Number(process.env.FORTEACHER_PORT || 0);
   const desktopToken = process.env.FORTEACHER_DESKTOP_TOKEN || '';
   const server = createDesktopGatewayServer({ nextOrigin, desktopToken });
