@@ -234,12 +234,12 @@ test('workspace paste opens the saved project without preselecting a subject and
   const open = handlers.get('desktop:open-neis');
   const event = { sender, senderFrame: sender.mainFrame };
   const key = 'neisUploadLastWorkLog:' + JSON.stringify([origin, 'teacher', 'subject']);
-  assert.equal((await open(event, undefined, { category: 'subject', logId: log.id })).ok, true);
+  assert.equal((await open(event, { category: 'subject', logId: log.id })).ok, true);
   const stored = (await store.get(key))[key];
   assert.equal(stored.key, 'project:project-one');
   assert.equal(stored.detailId, '');
   assert.equal((await store.get('neisUploadCategory')).neisUploadCategory, 'subject');
   log.archived_at = '2026-01-01';
-  assert.equal((await open(event, undefined, { category: 'subject', logId: log.id })).ok, false);
-  await assert.rejects(open({ sender: {}, senderFrame: {} }, undefined, { category: 'subject' }), /Untrusted/);
+  assert.equal((await open(event, { category: 'subject', logId: log.id })).ok, false);
+  await assert.rejects(open({ sender: {}, senderFrame: {} }, { category: 'subject' }), /Untrusted/);
 });

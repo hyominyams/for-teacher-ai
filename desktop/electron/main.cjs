@@ -7,12 +7,13 @@ const path = require('node:path');
 const APP_VERSION = require('./package.json').version;
 const { createUpdater } = require('./updates.cjs');
 let updater;
-let sourceRevision = 0;
+let panelOpen = true;
+let navigationRevision = 0;
 const REMOTE_ORIGIN = 'https://for-teacher-ai.vercel.app';
 const createStorage = require('./neis-storage.cjs');
 const createPanelSession = require('./neis-panel-session.cjs');
 let neisView, panelView, toolbarView, extensionStorage, panelSessions;
-const { isNeisUrl: isAllowedNeisUrl, isPortalUrl } = require('./neis-urls.cjs');
+const { isNeisUrl: isAllowedNeisUrl, browserAddress } = require('./neis-urls.cjs');
 const tabs = new Map();
 let mainWindow = null;
 let neisWindow = null;
@@ -174,9 +175,13 @@ function updateNavigation() {
   const tab = currentTab();
   if (!tab || !toolbarView || toolbarView.webContents.isDestroyed()) return;
   const wc = tab.view.webContents;
+  const ready = eligibleFrames(wc).length > 0;
+  if (panelView && !panelView.webContents.isDestroyed()) {
+    panelView.webContents.send('ext:input-state', { ready, revision: navigationRevision });
+  }
   toolbarView.webContents.send('ext:navigation-state', {
     url: wc.getURL(), back: wc.navigationHistory.canGoBack(), forward: wc.navigationHistory.canGoForward(),
-    canPaste: eligibleFrames(wc).length > 0, panel: Boolean(tab.panelOpen && eligibleFrames(wc).length), error: tab.error,
+    panel: panelOpen, error: tab.error,
     tabs: [...tabs].map(([id, entry]) => ({ id, active: tab === entry,
       title: entry.view.webContents.getTitle() || entry.view.webContents.getURL().split('/')[2] || '새 창' }))
   });
@@ -186,15 +191,11 @@ function layoutNeis() {
   const tab = currentTab();
   if (!tab || !neisWindow) return;
   const [width, height] = neisWindow.getContentSize();
-  const show = Boolean(tab.panelOpen && eligibleFrames(tab.view.webContents).length);
+  const show = panelOpen;
   const panelWidth = show ? Math.min(400, Math.floor(width / 2)) : 0;
   toolbarView.setBounds({ x: 0, y: 0, width, height: 80 });
   tab.view.setBounds({ x: 0, y: 80, width: width - panelWidth, height: Math.max(0, height - 80) });
   if (panelView) {
-    if (show && tab.sourceRevision !== sourceRevision) {
-      tab.sourceRevision = sourceRevision;
-      panelView.webContents.reload();
-    }
     panelView.setVisible(show);
     panelView.setBounds({ x: width - panelWidth, y: 80, width: Math.max(1, panelWidth), height: Math.max(0, height - 80) });
   }
@@ -206,31 +207,30 @@ function selectTab(tab) {
   if (neisView && !neisView.webContents.isDestroyed()) {
     for (const frame of eligibleFrames(neisView.webContents)) frame.send('ext:clear-selection');
     neisView.setVisible(false);
-    panelView?.setVisible(false);
   }
   neisView = tab.view;
-  panelView = tab.panel;
+  navigationRevision++;
   neisView.setVisible(true);
   layoutNeis();
   neisView.webContents.focus();
 }
 
-function createPanel(tab) {
+function createPanel() {
   const view = new WebContentsView({ webPreferences: {
     preload: path.join(__dirname, 'neis-panel-preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true
   } });
-  tab.sourceRevision = sourceRevision;
-  tab.panel = panelView = view;
+  panelView = view;
   neisWindow.contentView.addChildView(view);
   view.webContents.on('will-navigate', event => event.preventDefault());
   view.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  view.webContents.on('did-finish-load', updateNavigation);
   void view.webContents.loadFile(path.join(__dirname, 'panel', 'popup.html'));
 }
 
 function registerTab(view, parentId) {
   const wc = view.webContents;
   const id = wc.id;
-  const tab = { view, parentId, ready: new Set(), panel: null, panelOpen: false, error: '' };
+  const tab = { view, parentId, ready: new Set(), error: '' };
   tabs.set(id, tab);
   neisWindow.contentView.addChildView(view);
   // Chromium creates the child WebContents for window.open, including POST data and window.opener.
@@ -254,6 +254,7 @@ function registerTab(view, parentId) {
   wc.on('did-start-navigation', (event, url, sameDocument, mainFrame) => {
     if ((event.isMainFrame ?? mainFrame) && !(event.isSameDocument ?? sameDocument)) {
       tab.ready.clear();
+      if (tab === currentTab()) navigationRevision++;
       tab.error = '';
       layoutNeis();
     }
@@ -267,12 +268,11 @@ function registerTab(view, parentId) {
   for (const event of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-finish-load']) wc.on(event, layoutNeis);
   wc.on('destroyed', () => {
     if (!tabs.delete(id)) return;
-    if (tab.panel && !tab.panel.webContents.isDestroyed()) tab.panel.webContents.close();
     void panelSessions?.forgetTab(id);
     if (!neisWindow || neisWindow.isDestroyed()) return;
     if (!tabs.size) { neisWindow.close(); return; }
     if (neisView === view) {
-      neisView = panelView = null;
+      neisView = null;
       selectTab(tabs.get(parentId) || [...tabs.values()].at(-1));
     } else layoutNeis();
   });
@@ -280,22 +280,18 @@ function registerTab(view, parentId) {
   return tab;
 }
 
-function openNeisWindow(requestedUrl) {
-  const targetUrl = isPortalUrl(requestedUrl) ? requestedUrl : 'https://neis.go.kr';
+function openNeisWindow() {
   if (neisWindow && !neisWindow.isDestroyed()) {
-    if (requestedUrl && isPortalUrl(requestedUrl) && targetUrl !== neisWindow.startUrl) {
-      neisWindow.startUrl = targetUrl;
-      openStartTab(targetUrl);
-    }
+    if (neisWindow.isMinimized()) neisWindow.restore();
     neisWindow.show(); neisWindow.focus(); return { ok: true };
   }
+  panelOpen = true;
   const neisSession = session.fromPartition('persist:neis');
   neisSession.setUserAgent(neisSession.getUserAgent().replace(/\s*Electron\/[^\s]+/gi, ''));
   neisWindow = new BrowserWindow({ width: 1400, height: 860, minWidth: 800, minHeight: 600,
     title: '포티처AI · 나이스', icon: getAppIconPath(), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  neisWindow.startUrl = targetUrl;
   toolbarView = new WebContentsView({ webPreferences: {
     preload: path.join(__dirname, 'neis-toolbar-preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true
   } });
@@ -305,24 +301,26 @@ function openNeisWindow(requestedUrl) {
   toolbarView.webContents.on('did-finish-load', updateNavigation);
   neisWindow.on('resize', layoutNeis);
   neisWindow.on('closed', () => {
-    const views = [toolbarView, ...[...tabs.values()].flatMap(tab => [tab.view, tab.panel])];
+    const views = [toolbarView, panelView, ...[...tabs.values()].map(tab => tab.view)];
     tabs.clear();
     neisWindow = neisView = panelView = toolbarView = null;
     for (const view of views) if (view && !view.webContents.isDestroyed()) view.webContents.close();
     void panelSessions.reset();
   });
-  openStartTab(targetUrl);
+  openStartTab();
+  createPanel();
+  layoutNeis();
   void toolbarView.webContents.loadFile(path.join(__dirname, 'neis-toolbar.html'));
   return { ok: true };
 }
 
-function openStartTab(url) {
+function openStartTab() {
   const view = new WebContentsView({ webPreferences: {
     partition: 'persist:neis', preload: path.join(__dirname, 'neis-preload.cjs'),
     contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, sandbox: true
   } });
   registerTab(view);
-  void view.webContents.loadURL(url).catch(() => {}); // did-fail-load reports the error in the toolbar.
+  void view.webContents.loadURL('about:blank').catch(() => {});
 }
 
 function buildAppMenu() {
@@ -345,11 +343,7 @@ function buildAppMenu() {
         },
         {
           label: '나이스 자동 입력 창 열기',
-          click: async () => {
-            if (neisWindow || !serverUrl) return openNeisWindow();
-            const response = await fetch(new URL('/api/desktop/config', serverUrl), { headers: { 'X-ForTeacher-Desktop-Token': desktopToken } });
-            openNeisWindow((await response.json()).config?.neisUrl);
-          }
+          click: () => openNeisWindow()
         },
         { type: 'separator' },
         { label: '종료', role: 'quit' }
@@ -396,10 +390,10 @@ function registerIpc() {
     await seedExtensionSession();
   });
 
-  ipcMain.handle('desktop:open-neis', async (event, url, source) => {
+  ipcMain.handle('desktop:open-neis', async (event, source) => {
     if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
         !serverUrl || new URL(event.senderFrame.url).origin !== new URL(serverUrl).origin) throw Error('Untrusted workspace');
-    if (!source) return openNeisWindow(url);
+    if (!source) return openNeisWindow();
     try {
       const owner = currentAuthSession?.user?.id;
       if (!owner || !['behavior', 'creative', 'subject'].includes(source.category)) throw Error('작업실 계정과 저장 영역을 확인해 주세요.');
@@ -419,14 +413,15 @@ function registerIpc() {
       }
       if (currentAuthSession?.user?.id !== owner) throw Error('계정이 변경되었습니다. 다시 시도해 주세요.');
       await extensionStorage.set(selection);
-      sourceRevision++;
-      const result = openNeisWindow(url);
-      const tab = currentTab();
-      if (tab && eligibleFrames(tab.view.webContents).length) {
-        if (!tab.panel) createPanel(tab);
-        tab.panelOpen = true;
-        layoutNeis();
+      const reload = Boolean(panelView && !panelView.webContents.isDestroyed());
+      const result = openNeisWindow();
+      if (reload) {
+        navigationRevision++;
+        for (const frame of eligibleFrames(neisView?.webContents)) frame.send('ext:clear-selection');
+        panelView.webContents.reload();
       }
+      panelOpen = true;
+      layoutNeis();
       return result;
     } catch (error) { return { ok: false, error: error.message }; }
   });
@@ -452,7 +447,7 @@ async function seedExtensionSession() {
 }
 function registerExtensionIpc() {
   extensionStorage = createStorage(path.join(app.getPath('userData'), 'neis-extension-storage.json'), changes => {
-    for (const { panel } of tabs.values()) if (panel && !panel.webContents.isDestroyed()) panel.webContents.send('ext:storage-changed', changes);
+    if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('ext:storage-changed', changes);
   });
   const sessionStorage = createStorage();
   panelSessions = createPanelSession({
@@ -493,7 +488,7 @@ function registerExtensionIpc() {
   panelHandler('ext:local-api', request => callLocalApi(request.path, request.search || '', request));
   panelHandler('ext:tabs-query', query => {
     if (!eligibleFrames(neisView?.webContents).length) return [];
-    const tab = { id: neisView.webContents.id, url: neisView.webContents.getURL(), active: true, windowId: neisWindow.id };
+    const tab = { id: neisView.webContents.id, url: neisView.webContents.getURL(), active: true, windowId: neisWindow.id, revision: navigationRevision };
     if (query?.url) {
       const patterns = [query.url].flat();
       if (!patterns.some(pattern => new RegExp('^' + pattern.split('*').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$').test(tab.url))) return [];
@@ -511,6 +506,9 @@ function registerExtensionIpc() {
   });
   panelHandler('ext:execute-script', async details => {
     const wc = neisView?.webContents;
+    if (details.target?.revision !== undefined && details.target.revision !== navigationRevision) {
+      throw Error('나이스 화면이 바뀌었습니다. 입력칸을 다시 선택해 주세요.');
+    }
     if (!wc || details.target?.tabId !== wc.id || !isAllowedNeisUrl(wc.getURL()) || typeof details.func !== 'string') throw Error('Invalid NEIS script target');
     const frames = eligibleFrames(wc).filter(frame => details.target.allFrames || frame === wc.mainFrame);
     if (!frames.length) throw Error('나이스 업무 화면에서 입력칸을 열어 주세요.');
@@ -531,27 +529,26 @@ function registerExtensionIpc() {
       const fromNeis = event.sender === neisView?.webContents && eligibleFrames(event.sender).includes(event.senderFrame);
       if (!trusted && !(fromNeis && message?.type === 'neis-panel-read')) throw Error('Untrusted runtime sender');
       if (!['neis-panel-open', 'neis-panel-read', 'neis-panel-reset'].includes(message?.type)) throw Error('Unsupported runtime message');
-      if (message.type === 'neis-panel-open' && message.tabId !== neisView?.webContents.id) throw Error('Invalid NEIS tab');
+      if (message.type === 'neis-panel-open' && (message.tabId !== neisView?.webContents.id || !eligibleFrames(neisView?.webContents).length ||
+          (message.revision !== undefined && message.revision !== navigationRevision))) throw Error('Invalid NEIS tab');
       return { ok: true, ...await panelSessions.handleMessage(message, { trusted, tab: { id: neisView?.webContents.id } }) };
     } catch (error) { return { ok: false, error: error.message }; }
   });
   ipcMain.handle('ext:navigate', (event, action, input) => {
     if (event.sender !== toolbarView?.webContents || event.senderFrame !== event.sender.mainFrame) throw Error('Untrusted toolbar sender');
     const wc = neisView.webContents;
-    const tab = currentTab();
     if (action === 'select') selectTab(tabs.get(input));
     else if (action === 'close') tabs.get(input)?.view.webContents.close({ waitForBeforeUnload: true });
-    else if (action === 'toggle' && eligibleFrames(wc).length) {
-      if (!tab.panel) createPanel(tab);
-      tab.panelOpen = !tab.panelOpen;
+    else if (action === 'toggle') {
+      panelOpen = !panelOpen;
       layoutNeis();
     }
     else if (action === 'back' && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
     else if (action === 'forward' && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
     else if (action === 'reload') wc.reload();
     else if (action === 'navigate') {
-      const url = /^https?:\/\//i.test(input) ? input : `https://${input}`;
-      if (!isPortalUrl(url)) return { ok: false };
+      const url = browserAddress(input);
+      if (!url) return { ok: false };
       void wc.loadURL(url).catch(() => {});
     }
     return { ok: true };

@@ -42,8 +42,23 @@ app.whenReady().then(async () => {
     }
     return new Response(html,{headers:{'content-type':'text/html;charset=utf-8'}});
   });
-  host.openNeisWindow('https://jne.eduptl.kr/portal');
+  host.openNeisWindow();
   function wc(){return host.get().neisView.webContents;}
+  const toolbar = host.get().toolbarView.webContents;
+  const panel = host.get().panelView.webContents;
+  await until(() => panel.getURL().endsWith('panel/popup.html') && !panel.isLoading(), 'paste panel on startup');
+  assert.equal(wc().getURL(), 'about:blank');
+  assert(host.get().panelView.getVisible());
+  await until(() => toolbar.executeJavaScript("document.activeElement?.id === 'url'"), 'blank address focused');
+  assert.equal(await toolbar.executeJavaScript("document.getElementById('url').value"), '');
+  assert.equal(await panel.executeJavaScript("document.getElementById('openOverlay').disabled"), true);
+  assert.equal((await toolbar.executeJavaScript("neisNavigation.command('navigate', 'file:///private/test')")).ok, false);
+  await toolbar.executeJavaScript(`document.getElementById('url').value = 'outside.example.org/sample'; document.querySelector('form').requestSubmit();`);
+  await until(() => wc().getURL() === 'https://outside.example.org/sample' && !wc().isLoading(), 'typed external address');
+  assert(host.get().panelView.getVisible());
+  assert.equal(host.eligibleFrames(wc()).length, 0);
+  assert.equal(await panel.executeJavaScript("document.getElementById('openOverlay').disabled"), true);
+  await toolbar.executeJavaScript(`document.getElementById('url').value = 'jne.eduptl.kr/portal'; document.querySelector('form').requestSubmit();`);
   await until(()=>wc().getURL().endsWith('/portal') && !wc().isLoading(),'portal');
   const portal=wc();
   await portal.executeJavaScript("window.addEventListener('message',e=>window.confirmed=e.origin==='https://auth.example.org'&&e.data===123); document.querySelector('form').submit()");
@@ -54,10 +69,8 @@ app.whenReady().then(async () => {
   assert.equal(await portal.executeJavaScript('window.confirmed'),true);
   await portal.executeJavaScript("window.open('https://jne.neis.go.kr/work','work');void 0",true);
   await until(()=>wc()!==portal && host.eligibleFrames(wc()).length,'ready for paste');
-  const work = wc(), toolbar=host.get().toolbarView.webContents;
-  await toolbar.executeJavaScript("document.querySelector('#toggle').click()");
-  await until(()=>host.get().panelView?.webContents.getURL().includes('popup.html') && !host.get().panelView.webContents.isLoading(),'paste panel');
-  const panel =host.get().panelView.webContents;
+  const work = wc();
+  assert.equal(host.get().panelView.webContents, panel);
   const code=fs.readFileSync('extension/popup.js','utf8');
   const fn=code.slice(code.indexOf('async function runUploaderInPage('));
   async function show(subject) {
@@ -94,6 +107,7 @@ app.whenReady().then(async () => {
   await toolbar.executeJavaScript("window.neisNavigation.command('select',"+portal.id+")");
   assert.equal(host.get().neisView.webContents,portal);
   await until(()=>work.executeJavaScript("!document.querySelector('#forteacher-neis-overlay')"),'inactive tab cancelled');
-  assert.equal(await toolbar.executeJavaScript("document.querySelector('#toggle').disabled"),true);
-  console.log('PASS: POST child, opener callback, self-close, parent restoration, NEIS task tab, right panel, cross-subject refusal, matched append, CSV panel import and overwrite, tab invalidation');
+  assert.equal(await panel.executeJavaScript("document.getElementById('openOverlay').disabled"), true);
+  assert(host.get().panelView.getVisible());
+  console.log('PASS: blank startup with panel, typed HTTPS navigation, non-NEIS input blocked, POST child, opener callback, self-close, parent restoration, NEIS task tab, right panel, cross-subject refusal, matched append, CSV panel import and overwrite, tab invalidation');
 }).catch(e=>{console.error(e);process.exitCode=1}).finally(()=>app.exit(process.exitCode||0));

@@ -1,25 +1,28 @@
 const urlInput = document.getElementById('url');
 const tabs = document.querySelector('nav');
 let renderedTabs = '';
+let firstState = true;
 for (const action of ['back', 'forward', 'reload', 'toggle']) {
   document.getElementById(action).onclick = () => window.neisNavigation.command(action);
 }
 document.querySelector('form').onsubmit = async event => {
   event.preventDefault();
   const result = await window.neisNavigation.command('navigate', urlInput.value);
-  urlInput.setCustomValidity(result.ok ? '' : '교육청 업무포털 또는 나이스 HTTPS 주소를 입력하세요.');
+  urlInput.setCustomValidity(result.ok ? '' : '올바른 HTTPS 주소를 입력하세요.');
   urlInput.reportValidity();
   if (result.ok) urlInput.blur();
 };
 urlInput.oninput = () => urlInput.setCustomValidity('');
 window.neisNavigation.onState(state => {
-  if (document.activeElement !== urlInput) urlInput.value = state.url;
+  const blank = !state.url || state.url === 'about:blank';
+  if (document.activeElement !== urlInput) urlInput.value = blank ? '' : state.url;
+  if (firstState && blank) urlInput.focus();
+  firstState = false;
   document.getElementById('back').disabled = !state.back;
   document.getElementById('forward').disabled = !state.forward;
   document.getElementById('status').textContent = state.error;
   const toggle = document.getElementById('toggle');
-  toggle.disabled = !state.canPaste;
-  toggle.title = state.canPaste ? '나이스 붙여넣기 패널 열기 또는 닫기' : '나이스 업무 탭에서 사용할 수 있습니다';
+  toggle.title = state.panel ? '붙여넣기 닫기' : '붙여넣기 열기';
   toggle.setAttribute('aria-pressed', String(state.panel));
   const signature = JSON.stringify(state.tabs);
   if (signature === renderedTabs) return;

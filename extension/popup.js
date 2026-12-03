@@ -40,12 +40,22 @@ const webSourcePanel = $("webSourcePanel"), csvSourcePanel = $("csvSourcePanel")
 const projectSubjects = $("projectSubjects"), subjectTabs = $("subjectTabs");
 const recordPanel = $("recordPanel");
 const openOverlay = $("openOverlay"), statusEl = $("status");
+const inputHint = $("inputAvailability");
+let inputReady = !window.__ftExtensionBridge?.onInputState;
+let inputRevision;
 const sourceModeInputs = [...document.querySelectorAll("input[name='sourceMode']")];
 let records = [], csvRecords = [], logs = [], loadedLog = null;
 let loadedProject = null, subjectLogs = [], selectedSubjectId = "";
 let fileRecordsByCategory = {};
 let activeSource = "web", session = null, page = 0, total = 0, epoch = 0, busy = false;
 let selectionStorageKey = "";
+
+window.__ftExtensionBridge?.onInputState?.(state => {
+  inputReady = state.ready === true;
+  inputRevision = state.revision;
+  if (inputHint) inputHint.hidden = inputReady;
+  openOverlay.disabled = busy || !records.length || !inputReady;
+});
 
 function on(element, eventName, handler) {
   element.addEventListener(eventName, handler);
@@ -197,8 +207,9 @@ on(resetData, "click", async () => {
 });
 
 on(openOverlay, "click", async () => {
-  if (!records.length || busy) return;
+  if (!records.length || busy || !inputReady) return;
   const requestEpoch = epoch;
+  const requestRevision = inputRevision;
   busy = true; renderControls();
   setStatus("패널 준비 중…", true);
   try {
@@ -214,7 +225,7 @@ on(openOverlay, "click", async () => {
         return;
       }
     }
-    if (requestEpoch === epoch) await runOnActiveTab("showOverlay", getPayload(), requestEpoch);
+    if (requestEpoch === epoch) await runOnActiveTab("showOverlay", getPayload(), requestEpoch, requestRevision);
   } catch (error) {
     if (requestEpoch === epoch) { invalidate(); setStatus(`불러온 내용을 확인할 수 없습니다: ${error.message}`); }
   } finally { if (requestEpoch === epoch) { busy = false; renderControls(); } }
@@ -467,7 +478,7 @@ function renderControls() {
   refreshLogs.disabled = busy;
   previousPage.disabled = busy || page <= 0;
   nextPage.disabled = busy || (page + 1) * 30 >= total || page >= 100;
-  openOverlay.disabled = busy || !records.length;
+  openOverlay.disabled = busy || !records.length || !inputReady;
 }
 function formatDate(value) {
   const date = new Date(value);
@@ -505,7 +516,7 @@ function renderRecords() {
   const prefix = `${ForTeacherImport.categories[category.value].label} · `;
   recordSummary.textContent = (label?.startsWith(prefix) ? label.slice(prefix.length) : label)
     || (records.length ? "붙여넣을 학생 데이터를 확인하세요." : "");
-  openOverlay.disabled = records.length === 0;
+  openOverlay.disabled = busy || !records.length || !inputReady;
 
   if (!records.length) {
     recordTable.innerHTML = `<div class="empty-records">${loadedProject && !selectedSubjectId && subjectLogs.length
@@ -572,7 +583,11 @@ function readSupabaseSessionFromPage() {
   }
 }
 
-async function runOnActiveTab(action, payload, requestEpoch = epoch) {
+async function runOnActiveTab(action, payload, requestEpoch = epoch, requestRevision) {
+  if (!inputReady || (requestRevision !== undefined && requestRevision !== inputRevision)) {
+    setStatus("나이스 입력 화면을 다시 확인하세요.");
+    return;
+  }
   if (!records.length) {
     setStatus("먼저 데이터를 불러오세요.");
     return;
@@ -580,6 +595,10 @@ async function runOnActiveTab(action, payload, requestEpoch = epoch) {
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (requestEpoch !== epoch) return;
+  if (requestRevision !== undefined && tab?.revision !== requestRevision) {
+    setStatus("나이스 입력 화면을 다시 확인하세요.");
+    return;
+  }
   if (!tab?.id) {
     setStatus("활성 탭을 찾지 못했습니다.");
     return;
@@ -590,7 +609,7 @@ async function runOnActiveTab(action, payload, requestEpoch = epoch) {
       const { id, revision, project } = loadedLog;
       const subjects = project ? subjectLogs.map(log => ({ id: log.id, label: log.subject_name || log.title })) : [];
       const response = await chrome.runtime.sendMessage({
-        type: "neis-panel-open", tabId: tab.id, logId: id, projectId: project?.id,
+        type: "neis-panel-open", tabId: tab.id, revision: tab.revision, logId: id, projectId: project?.id,
         category: category.value, subjectIds: subjects.map(subject => subject.id), owner: session.user?.id, page
       });
       if (requestEpoch !== epoch) return;
@@ -598,7 +617,7 @@ async function runOnActiveTab(action, payload, requestEpoch = epoch) {
       payload.web = { sessionId: response.id, expiresAt: response.expiresAt, logId: id, revision, subjects };
     }
     const results = await chrome.scripting.executeScript({
-      target: { tabId: tab.id, allFrames: true },
+      target: { tabId: tab.id, allFrames: true, ...(tab.revision !== undefined ? { revision: tab.revision } : {}) },
       func: runUploaderInPage,
       args: [action, payload]
     });

@@ -27,7 +27,7 @@ import { creditAIFetch } from "@/lib/credit-client";
 import { appendRecordText, type GenerationMode } from "@/lib/record-generation";
 import type { AchievementLevel, CriteriaLevels, ParsedSubjectPlanSubject, Student, SubjectAssessmentInfo, SubjectGlobalConfig } from "@/types";
 import { WorkLogSessionBar } from "@/components/workspace/WorkLogSessionBar";
-import { fetchDesktopConfig, isDesktopApp, openDesktopNeisWindow } from "@/lib/desktop-client";
+import { isDesktopApp, openDesktopNeisWindow } from "@/lib/desktop-client";
 import { useDesktopLeaveGuard } from "@/components/desktop/DesktopAppFrame";
 import { DesktopAiBar } from "@/components/desktop/DesktopAiBar";
 import type { SubjectCopyScope } from "@/components/workspace/WorkLogCopyDialog";
@@ -1882,10 +1882,9 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
         if (openingNeis || (activeTabId !== "behavior" && activeTabId !== "subject" && activeTabId !== "creative")) return;
         setOpeningNeis(true);
         try {
-            const { config } = await fetchDesktopConfig();
             const linked = draftSaveTarget && "id" in draftSaveTarget ? draftSaveTarget.id : undefined;
             const logId = savedResult?.epoch === workEpoch.current ? savedResult.id : requestedLogId || linked;
-            await openDesktopNeisWindow(config.neisUrl, { category: activeTabId, logId });
+            await openDesktopNeisWindow({ category: activeTabId, logId });
         } catch (error) {
             setLogError(error instanceof Error ? error.message : "나이스 붙여넣기를 시작하지 못했습니다.");
         } finally { setOpeningNeis(false); }

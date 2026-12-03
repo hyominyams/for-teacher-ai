@@ -41,7 +41,7 @@ const aiRouteHandlers = new Map(Object.entries({
 }));
 
 const REMOTE_APP_ORIGIN = (process.env.FORTEACHER_REMOTE_ORIGIN || 'https://for-teacher-ai.vercel.app').replace(/\/+$/, '');
-const DESKTOP_VERSION = process.env.FORTEACHER_DESKTOP_VERSION || '0.3.4';
+const DESKTOP_VERSION = process.env.FORTEACHER_DESKTOP_VERSION || '0.3.5';
 const MAX_BODY_BYTES = 22 * 1024 * 1024;
 
 function findFreePort() {

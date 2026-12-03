@@ -10,7 +10,7 @@ import { ModeToggle } from "@/components/mode-toggle";
 import { useCreditSummary } from "@/components/credits/CreditBalance";
 import { formatCredits } from "@/lib/credits";
 import { DEMO_AUTO_LOGIN_KEY } from "@/lib/auth-storage";
-import { fetchDesktopConfig, isDesktopApp, openDesktopNeisWindow } from "@/lib/desktop-client";
+import { isDesktopApp, openDesktopNeisWindow } from "@/lib/desktop-client";
 import { supabase } from "@/lib/supabase";
 import styles from "./desktop-frame.module.css";
 
@@ -100,8 +100,7 @@ function Sidebar({ leaveGuard, collapsed, toggle }: {
     async function openNeis() {
         setOpening(true); setNotice("");
         try {
-            const { config } = await fetchDesktopConfig();
-            await openDesktopNeisWindow(config.neisUrl);
+            await openDesktopNeisWindow();
         } catch (error) { setNotice(error instanceof Error ? error.message : "나이스 창을 열지 못했습니다."); }
         finally { setOpening(false); }
     }

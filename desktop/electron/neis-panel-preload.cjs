@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('__ftExtensionBridge', {
   executeScript: details => ipcRenderer.invoke('ext:execute-script', details),
   localApiFetch: request => ipcRenderer.invoke('ext:local-api', request),
   getInitialSession: () => ipcRenderer.invoke('ext:initial-session'),
+  onInputState: listener => ipcRenderer.on('ext:input-state', (_event, state) => listener(state)),
   focusMain: () => ipcRenderer.invoke('ext:focus-main'),
   onStorageChanged: listener => {
     const handler = (_event, changes) => listener(changes, 'local');

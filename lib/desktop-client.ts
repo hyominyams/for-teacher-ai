@@ -19,7 +19,7 @@ export interface DesktopBridgeApi {
     isDesktop: true;
     version: string;
     platform: string;
-    openNeisWindow: (url?: string, source?: NeisSource) => Promise<{ ok: boolean; error?: string }>;
+    openNeisWindow: (source?: NeisSource) => Promise<{ ok: boolean; error?: string }>;
     openExternal: (url: string) => Promise<{ ok: boolean }>;
     syncAuthSession: (session: { access_token: string; user: { id: string; email?: string } } | null) => Promise<void>;
 }
@@ -95,7 +95,7 @@ export async function fetchDesktopConfig(): Promise<{
     if (!res.ok) throw new Error(data?.error || "설치판 설정을 불러오지 못했습니다.");
     return {
         config: data.config,
-        version: data.version || "0.3.4",
+        version: data.version || "0.3.5",
         installedCli: data.installedCli || { codex: false, agy: false, claude: false },
     };
 }
@@ -162,13 +162,13 @@ export async function fetchDesktopProviderModels(provider: LocalAiProvider): Pro
     };
 }
 
-export async function openDesktopNeisWindow(url?: string, source?: NeisSource): Promise<void> {
+export async function openDesktopNeisWindow(source?: NeisSource): Promise<void> {
     if (typeof window !== "undefined" && window.forTeacherDesktop?.openNeisWindow) {
-        const res = await window.forTeacherDesktop.openNeisWindow(url, source);
+        const res = await window.forTeacherDesktop.openNeisWindow(source);
         if (!res.ok) throw new Error(res.error || "나이스 창을 열지 못했습니다.");
         return;
     }
-    window.open(url || "https://neis.go.kr", "_blank", "noopener,noreferrer");
+    throw new Error("설치판에서 나이스 입력 창을 열 수 있습니다.");
 }
 
 export async function openDesktopExternal(url: string): Promise<void> {

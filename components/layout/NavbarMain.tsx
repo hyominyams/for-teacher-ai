@@ -175,7 +175,7 @@ export function NavbarMain() {
                             </Link>
                             <button
                                 type="button"
-                                onClick={() => void openDesktopNeisWindow(desktopConfig?.neisUrl)}
+                                onClick={() => void openDesktopNeisWindow()}
                                 className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-700 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300"
                                 title="내장 나이스 자동 입력 창 열기"
                             >
@@ -239,7 +239,7 @@ export function NavbarMain() {
                         </Link>
                     ))}
                     {desktopMode && (
-                        <button type="button" onClick={() => { void openDesktopNeisWindow(desktopConfig?.neisUrl); setIsMobileMenuOpen(false) }}
+                        <button type="button" onClick={() => { void openDesktopNeisWindow(); setIsMobileMenuOpen(false) }}
                             className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-bold text-teal-700 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300">
                             <MonitorPlay className="size-4" /> 나이스 입력
                         </button>

@@ -90,6 +90,7 @@ h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight:
 .subject-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
 .subject-tab { overflow-wrap: anywhere; max-width: 100%; }
 .subject-tab[aria-selected=true] { background: #454aab; color: white; }
+#inputAvailability { margin-bottom: 7px; }
 footer { padding: 11px 18px 13px; border-top: 1px solid var(--line); background: #fff; }
 .primary { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 43px; color: white; background: var(--blue); border-color: var(--blue); font-size: 15px; font-weight: 680; }
 .primary:hover:enabled { background: #16469f; color: white; }

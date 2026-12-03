@@ -15,7 +15,7 @@ UninstallIcon "..\..\.local\build\stage\app.ico"
 !include "FileFunc.nsh"
 
 !define REGAPP "Software\Microsoft\Windows\CurrentVersion\Uninstall\ForTeacherAI"
-!define APP_VERSION "0.3.4"
+!define APP_VERSION "0.3.5"
 
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "포티처AI Windows 설치판"

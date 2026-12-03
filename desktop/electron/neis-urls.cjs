@@ -17,4 +17,15 @@ function isPortalUrl(value) {
   return isNeisUrl(value) || host === 'eduptl.kr' || host.endsWith('.eduptl.kr');
 }
 
-module.exports = { isNeisUrl, isPortalUrl };
+function browserAddress(input) {
+  if (typeof input !== 'string' || !input.trim()) return '';
+  const address = input.trim();
+  try {
+    const url = new URL(address.includes('://') ? address : `https://${address}`);
+    return url.protocol === 'https:' && !url.username && !url.password && url.hostname.includes('.') ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+module.exports = { isNeisUrl, isPortalUrl, browserAddress };

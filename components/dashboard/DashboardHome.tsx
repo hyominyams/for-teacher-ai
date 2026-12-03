@@ -78,7 +78,7 @@ export default function DashboardHome() {
 
                             <button
                                 type="button"
-                                onClick={() => void openDesktopNeisWindow(desktopConfig?.neisUrl)}
+                                onClick={() => void openDesktopNeisWindow()}
                                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3.5 text-xs font-bold text-teal-700 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300"
                             >
                                 <MonitorPlay className="size-3.5" /> 나이스 자동 입력
@@ -122,7 +122,7 @@ export default function DashboardHome() {
                     {desktopMode ? (
                         <button
                             type="button"
-                            onClick={() => void openDesktopNeisWindow(desktopConfig?.neisUrl)}
+                            onClick={() => void openDesktopNeisWindow()}
                             className={`${styles.card} ${styles.extension} text-left`}
                         >
                             <div className={styles.cardTop}><span className={styles.extensionLabel}><MonitorPlay size={17} /> 내장 나이스 자동 입력</span><CardArrow /></div>

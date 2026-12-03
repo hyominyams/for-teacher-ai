@@ -74,14 +74,13 @@ export function DesktopSettingsView() {
         models: { codex: "", agy: "", claude: "" },
         neisUrl: "https://neis.go.kr",
     });
-    const [version, setVersion] = useState("0.3.4");
+    const [version, setVersion] = useState("0.3.5");
     const [providerStates, setProviderStates] = useState<Record<LocalAiProvider, ProviderRuntimeState>>({
         codex: emptyProviderState(),
         agy: emptyProviderState(),
         claude: emptyProviderState(),
     });
     const [globalNotice, setGlobalNotice] = useState("");
-    const [neisUrlInput, setNeisUrlInput] = useState("https://neis.go.kr");
     const [neisNotice, setNeisNotice] = useState("");
 
     // Local DB state
@@ -126,7 +125,6 @@ export function DesktopSettingsView() {
         try {
             const { config: nextConfig, version: nextVersion, installedCli } = await fetchDesktopConfig();
             setConfig(nextConfig);
-            setNeisUrlInput(nextConfig.neisUrl || "https://neis.go.kr");
             setVersion(nextVersion);
             setProviderStates({
                 codex: emptyProviderState(installedCli.codex),
@@ -288,15 +286,7 @@ export function DesktopSettingsView() {
     const handleOpenNeis = async () => {
         setNeisNotice("");
         try {
-            const address = URL.canParse(neisUrlInput) ? new URL(neisUrlInput) : null;
-            if (!address || address.protocol !== "https:" || address.username || address.password || address.port ||
-                !/(^|\.)(?:neis\.go\.kr|eduptl\.kr)$/.test(address.hostname)) {
-                throw new Error("교육청 업무포털(eduptl.kr) 또는 나이스(neis.go.kr)의 HTTPS 주소를 입력하세요.");
-            }
-            const saved = await saveDesktopConfig({ neisUrl: address.href });
-            setConfig(saved);
-            setNeisUrlInput(saved.neisUrl);
-            await openDesktopNeisWindow(saved.neisUrl);
+            await openDesktopNeisWindow();
             setNeisNotice("내장 나이스 자동 입력 창을 열었습니다.");
         } catch (error) {
             setNeisNotice(error instanceof Error ? error.message : "나이스 창을 열지 못했습니다.");
@@ -508,23 +498,12 @@ export function DesktopSettingsView() {
                         <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
                             <h2 className="text-base font-bold text-slate-900 dark:text-white">내장 나이스 자동 붙여넣기</h2>
                             <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                                학교에서 사용하는 업무포털 주소를 입력하세요.
+                                브라우저를 열고 주소창에 학교 업무포털 주소를 입력하세요.
                             </p>
 
                             <div className="mt-5 max-w-lg space-y-3">
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="neis-url" className="text-xs font-bold">교육청 업무포털 또는 나이스 시작 주소</Label>
-                                    <Input
-                                        id="neis-url"
-                                        type="url"
-                                        value={neisUrlInput}
-                                        onChange={(e) => setNeisUrlInput(e.target.value)}
-                                        placeholder="https://jne.eduptl.kr"
-                                        className="h-10 rounded-xl"
-                                    />
-                                </div>
                                 <Button type="button" onClick={() => void handleOpenNeis()} className="h-10 rounded-xl bg-teal-600 px-5 text-xs font-bold text-white hover:bg-teal-700">
-                                    <MonitorPlay className="mr-1.5 size-4" /> 저장하고 열기
+                                    <MonitorPlay className="mr-1.5 size-4" /> 브라우저 열기
                                 </Button>
                                 {neisNotice && (
                                     <p role="status" className="text-xs font-semibold text-teal-700 dark:text-teal-300">
