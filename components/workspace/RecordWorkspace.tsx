@@ -786,6 +786,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
                 category: 'subject',
                 scope_key: scopeKey,
                 scope_label: getSubjectScopeLabel(defaultConfig),
+                subject_project_id: activeSubjectProject?.id ?? null,
                 data: {
                     students: initialStudents,
                     studentCount,
@@ -810,10 +811,9 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
         setActiveSubjectScopeKey(scopeKey);
         setDraftSaveTarget(null);
         setSubjectConfig(defaultConfig);
-        setActiveSubjectProject(null);
         setStudents(initialStudents);
         setSubjectLogs(prev => {
-            const nextLogs = [{ scopeKey, scopeLabel: "새 교과", updatedAt: savedAt, createdAt: savedAt }, ...prev];
+            const nextLogs = [{ scopeKey, scopeLabel: "새 교과", project: activeSubjectProject, updatedAt: savedAt, createdAt: savedAt }, ...prev];
             writeSubjectOrder(userId, nextLogs);
             return nextLogs;
         });
@@ -1731,14 +1731,24 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
     const clearCurrentDraft = async () => {
         const empty = createInitialStudents(studentCount), config = getDefaultSubjectConfig();
         const detachedTarget = { detached: crypto.randomUUID() };
-        if (!await saveWorkLog(true, empty, config, null, detachedTarget)) {
+        // A new subject task must not rejoin the old subjects on its next save.
+        let nextProject: SubjectProjectSummary | null = null;
+        if (activeTabId === "subject") {
+            nextProject = { id: crypto.randomUUID(), title: defaultWorkTitle("subject") };
+            const { error } = await supabase.from("subject_projects").insert({ ...nextProject, user_id: userId });
+            if (error) {
+                setLogError("저장은 완료했지만 새 작업을 시작하지 못했습니다. 다시 시도해주세요.");
+                return false;
+            }
+        }
+        if (!await saveWorkLog(true, empty, config, nextProject, detachedTarget)) {
             setLogError("현재 입력을 비우지 못했습니다. 다시 시도해주세요.");
             return false;
         }
         invalidateWorkspace();
         setDraftSaveTarget(detachedTarget);
         setStudents(empty);
-        if (activeTabId === "subject") { setSubjectConfig(config); setActiveSubjectProject(null); }
+        if (activeTabId === "subject") { setSubjectConfig(config); setActiveSubjectProject(nextProject); }
         setSubjectPlanImport(null); setSelectedSubjectPlanIndexes([]); setIsAddingKeyword(null); setNewKeywordInput("");
         setLogTitle(defaultWorkTitle(activeTabId as WorkCategory));
         return true;
@@ -1766,7 +1776,7 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
         if (!id && firstSaveAttempt.current?.epoch !== epoch) {
             firstSaveAttempt.current = { epoch, id: crypto.randomUUID() };
         }
-        const updated = await workLogRequest<SavedWorkLog>("/api/work-logs/current", {
+        const updated = await workLogRequest<SavedWorkLog & { saved_subject_count?: number }>("/api/work-logs/current", {
             method: "PUT", body: JSON.stringify({
                 id: id ?? firstSaveAttempt.current!.id, category: activeTabId, title, data,
                 source_scope_key: draftScope, revision: revision ?? null, expectedTarget,
@@ -1780,7 +1790,9 @@ function WorkspaceView({ category }: { category: WorkCategory }) {
             setLogMessage("작업로그에 저장하고 새 작업을 시작했습니다.");
             return;
         }
-        const message = target ? `‘${target.project.title}’ 작업로그에 저장했습니다.` : "현재 작업로그에 저장했습니다.";
+        const message = updated.saved_subject_count
+            ? `‘${updated.project?.title || title}’에 전체 ${updated.saved_subject_count}개 과목을 함께 저장했습니다.`
+            : target ? `‘${target.project.title}’ 작업로그에 저장했습니다.` : "현재 작업로그에 저장했습니다.";
         setSavedResult({ id: updated.id, epoch, message });
         setLogMessage(message);
     };

@@ -17,7 +17,7 @@ export async function PUT(req: Request) {
         } catch (error) {
             return NextResponse.json({ error: error instanceof Error ? error.message : "입력을 확인해주세요." }, { status: 400 });
         }
-        const { data, error } = await client.rpc("save_workspace_work_log", {
+        const { data, error } = await client.rpc(input.category === "subject" ? "save_subject_workspace" : "save_workspace_work_log", {
             p_id: input.id, p_category: input.category, p_title: input.title, p_data: input.data,
             p_scope_key: input.source_scope_key, p_revision: body.revision ?? null, p_expected_target: body.expectedTarget,
         });
