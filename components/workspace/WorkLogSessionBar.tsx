@@ -35,7 +35,7 @@ export function WorkLogSessionBar(p: Props) {
     const status = p.editing
         ? p.dirty ? p.saving ? "작업로그 저장 중…" : p.autoSavePaused ? "자동 저장 일시 중지" : "자동 저장 대기" : "저장된 내용과 같음"
         : failed ? p.draftStatus
-            : savingDraft ? "임시 저장 중…" : savedDraft ? "임시 저장됨" : "임시 작업 자동 저장";
+            : savingDraft ? "작업기록 저장 중…" : p.dirty ? "자동 저장 대기 중…" : savedDraft ? "작업기록에 저장됨" : "작업기록 자동 저장";
     const closeCopy = () => {
         setCopyOpen(false);
         requestAnimationFrame(() => copyTrigger.current?.focus());
@@ -46,7 +46,7 @@ export function WorkLogSessionBar(p: Props) {
             <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <label htmlFor="work-log-title" className="text-xs font-semibold leading-4 text-slate-800 dark:text-slate-200">{p.project ? "프로젝트명" : "작업 이름"}</label>
-                    <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-4", p.editing ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300" : "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300")}>{p.editing ? "저장본 수정" : p.linked ? "저장된 작업" : "새 작업"}</span>
+                    <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-4", p.editing ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300" : "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300")}>{p.editing ? "저장본 수정" : p.linked ? "작업기록" : "새 작업 등록 중"}</span>
                     <span role={failed ? "alert" : "status"} className={cn("flex min-w-0 items-center gap-1 text-xs leading-4", failed ? "text-red-700 dark:text-red-400" : p.editing && p.dirty ? "text-amber-700 dark:text-amber-400" : "text-slate-500 dark:text-slate-400")}>
                         <StatusIcon aria-hidden="true" className={cn("size-3.5 shrink-0", (savingDraft || savingChanges) && "animate-spin")} />{status}
                     </span>
@@ -59,7 +59,7 @@ export function WorkLogSessionBar(p: Props) {
             </div>
             {p.settings}
             <div className="flex flex-wrap items-center gap-2">
-                <WorkspaceButton type="button" onClick={p.onSave} disabled={p.busy || !p.title.trim()} className="flex-1 sm:flex-none">
+                <WorkspaceButton type="button" onClick={p.onSave} title="자동 저장을 기다리지 않고 지금 저장합니다" disabled={p.busy || !p.title.trim()} className="flex-1 sm:flex-none">
                     {p.saving ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Save aria-hidden="true" />}저장
                 </WorkspaceButton>
                 <WorkspaceButton ref={copyTrigger} type="button" variant="outline" disabled={p.busy}
@@ -74,11 +74,11 @@ export function WorkLogSessionBar(p: Props) {
                         <DropdownMenuContent align="end" className="w-64 rounded-xl p-1.5">
                             <DropdownMenuItem onSelect={p.onSaveNew} disabled={p.busy || !p.title.trim()} className="items-start rounded-lg px-2.5 py-2">
                                 <FilePlus2 aria-hidden="true" className="mt-0.5" />
-                                <span><span className="block font-semibold">저장 후 새 작업</span><span className="block text-xs text-muted-foreground">현재 작업을 작업로그에 저장한 뒤 입력을 비웁니다</span></span>
+                                <span><span className="block font-semibold">저장 후 새 작업</span><span className="block text-xs text-muted-foreground">현재 기록을 저장하고 새 작업기록을 만듭니다</span></span>
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={p.onReset} disabled={p.busy} className="items-start rounded-lg px-2.5 py-2">
                                 <RotateCcw aria-hidden="true" className="mt-0.5" />
-                                <span><span className="block font-semibold">입력 비우기</span><span className="block text-xs text-muted-foreground">작업로그에 저장된 기록은 바뀌지 않습니다</span></span>
+                                <span><span className="block font-semibold">입력 비우기</span><span className="block text-xs text-muted-foreground">현재 기록을 남기고 빈 작업기록을 만듭니다</span></span>
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>

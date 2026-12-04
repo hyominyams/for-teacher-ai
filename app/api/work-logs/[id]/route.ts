@@ -27,7 +27,7 @@ export async function PUT(req: Request, context: Context) {
         const { client } = await workLogUser(req);
         let input;
         try { input = parseSavedLogInput({ ...await req.json(), id }, true); } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "입력을 확인해주세요." }, { status: 400 }); }
-        const { data, error } = await client.rpc("update_saved_work_log", { p_id: id, p_revision: input.revision, p_title: input.title, p_data: input.data });
+        const { data, error } = await client.rpc("update_live_work_log", { p_id: id, p_revision: input.revision, p_title: input.title, p_data: input.data });
         if (error) throw error;
         return NextResponse.json(data);
     } catch (error) { return workLogFailure(error); }

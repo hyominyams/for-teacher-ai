@@ -504,12 +504,12 @@ export const SubjectWorkspace = ({
                                         </Button>
                                     </PopoverTrigger>
                                     <PopoverContent align="end" className="w-56 rounded-xl border-slate-200 bg-white p-1.5 dark:border-slate-700 dark:bg-slate-900">
-                                        <p className="px-2.5 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">교과 삭제</p>
+                                        <p className="px-2.5 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">교과 닫기</p>
                                         <Button variant="ghost" onClick={() => onDeleteSubjectLog(activeSubjectScopeKey, activeSubjectLabel)} disabled={!activeSubjectLogExists} className="h-10 w-full justify-start gap-2 rounded-lg px-2.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-                                            <Trash2 aria-hidden="true" /> 현재 교과 삭제
+                                            <Trash2 aria-hidden="true" /> 현재 교과 닫기
                                         </Button>
                                         <Button variant="ghost" onClick={onDeleteAllSubjectLogs} disabled={subjectLogs.length === 0 && globalConfig.assessments.length === 0 && !globalConfig.subjectName.trim()} className="h-10 w-full justify-start gap-2 rounded-lg px-2.5 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40">
-                                            <Trash2 aria-hidden="true" /> 전체 교과 삭제
+                                            <Trash2 aria-hidden="true" /> 전체 교과 닫기
                                         </Button>
                                     </PopoverContent>
                                 </Popover>
@@ -568,8 +568,8 @@ export const SubjectWorkspace = ({
                                     </button>
                                     {isRealSubjectLog && <button
                                         type="button"
-                                        aria-label={`${log.shortLabel} 삭제`}
-                                        title={`${log.shortLabel} 삭제`}
+                                        aria-label={`${log.shortLabel} 닫기`}
+                                        title={`${log.shortLabel} 닫기`}
                                         disabled={!!draggedSubjectScopeKey}
                                         onClick={() => onDeleteSubjectLog(log.scopeKey, log.shortLabel)}
                                         className={cn(
